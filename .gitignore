@@ -1,0 +1,13 @@
+.DS_Store
+.build/
+Packages/DhammaCore/.build/
+Packages/DhammaCore/.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserdata
+*.xcuserstate
+*.moved-aside
+*.ipa
+*.dSYM.zip
+*.dSYM
+build/
