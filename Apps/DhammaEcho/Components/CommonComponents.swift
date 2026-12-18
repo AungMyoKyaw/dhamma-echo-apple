@@ -17,7 +17,9 @@ struct TeacherAvatarView: View {
             if let portrait = TeacherPortraitLoader.portraitImage(for: teacherId) {
                 portrait
                     .resizable()
+                    .interpolation(.high)
                     .scaledToFill()
+                    .background(palette.surfaceSoft)
             } else {
                 ZStack {
                     Circle().fill(seal.background)
@@ -31,8 +33,12 @@ struct TeacherAvatarView: View {
         .clipShape(Circle())
         .overlay(
             Circle()
-                .strokeBorder(isFeatured ? palette.gold : palette.rule, lineWidth: isFeatured ? 1.5 : 1)
+                .strokeBorder(
+                    isFeatured ? palette.gold.opacity(colorScheme == .dark ? 0.72 : 0.85) : palette.rule,
+                    lineWidth: isFeatured ? 1.5 : 1
+                )
         )
+        .accessibilityHidden(true)
     }
 }
 
@@ -58,8 +64,128 @@ struct FormatBadgeView: View {
             .font(.system(size: 10, weight: .semibold, design: .rounded))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(colors.bg, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(colors.bg, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             .foregroundStyle(colors.fg)
+    }
+}
+
+/// Crisp hairline progress bar matching Bagan Manuscript visual grammar.
+struct BaganProgressTrack: View {
+    let progress: Double
+    var height: CGFloat = 3
+    var tint: Color?
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = BaganTheme.palette(for: colorScheme)
+        let clamped = min(max(progress.isFinite ? progress : 0, 0), 1)
+
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(palette.scrubberTrack)
+                Capsule()
+                    .fill(tint ?? palette.lacquer)
+                    .frame(width: max(0, proxy.size.width * clamped))
+            }
+        }
+        .frame(height: height)
+    }
+}
+
+/// Sleek interactive scrubber for playback position and volume on both macOS and iOS.
+struct BaganScrubber: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var isDisabled: Bool = false
+    var trackHeight: CGFloat = 4
+    var thumbSize: CGFloat = 12
+    var alwaysShowThumb: Bool = false
+    var accessibilityLabelText: String = "Scrubber"
+    var onEditingChanged: ((Bool) -> Void)?
+
+    @State private var isDragging = false
+    @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = BaganTheme.palette(for: colorScheme)
+        let span = max(range.upperBound - range.lowerBound, 0.0001)
+        let fraction = min(max((value - range.lowerBound) / span, 0), 1)
+        let showThumb = !isDisabled && (alwaysShowThumb || isDragging || isHovered)
+        let activeTrackHeight = (isDragging || isHovered) && !isDisabled ? trackHeight + 1.5 : trackHeight
+
+        GeometryReader { proxy in
+            let width = max(proxy.size.width, 1)
+            let knobOffset = width * fraction
+
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(palette.scrubberTrack)
+                    .frame(height: activeTrackHeight)
+
+                Capsule()
+                    .fill(isDisabled ? palette.inkSubtle.opacity(0.35) : palette.lacquer)
+                    .frame(width: max(0, knobOffset), height: activeTrackHeight)
+
+                if showThumb {
+                    Circle()
+                        .fill(palette.ink)
+                        .frame(width: thumbSize, height: thumbSize)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(palette.surface, lineWidth: 1.5)
+                        )
+                        .offset(x: min(max(knobOffset - thumbSize / 2, 0), max(0, width - thumbSize)))
+                }
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { gesture in
+                        guard !isDisabled else { return }
+                        if !isDragging {
+                            isDragging = true
+                            onEditingChanged?(true)
+                        }
+                        let ratio = min(max(gesture.location.x / width, 0), 1)
+                        value = range.lowerBound + ratio * span
+                    }
+                    .onEnded { gesture in
+                        guard !isDisabled else { return }
+                        let ratio = min(max(gesture.location.x / width, 0), 1)
+                        value = range.lowerBound + ratio * span
+                        isDragging = false
+                        onEditingChanged?(false)
+                    }
+            )
+            #if os(macOS)
+            .onHover { hovering in
+                withAnimation(.easeOut(duration: 0.14)) {
+                    isHovered = hovering
+                }
+            }
+            #endif
+        }
+        .frame(height: max(thumbSize + 8, 22))
+        .accessibilityElement()
+        .accessibilityLabel(accessibilityLabelText)
+        .accessibilityValue("\(Int(fraction * 100))%")
+        .accessibilityAdjustableAction { direction in
+            guard !isDisabled else { return }
+            let step = span * 0.05
+            switch direction {
+            case .increment:
+                value = min(range.upperBound, value + step)
+            case .decrement:
+                value = max(range.lowerBound, value - step)
+            @unknown default:
+                break
+            }
+            onEditingChanged?(false)
+        }
     }
 }
 
@@ -68,6 +194,7 @@ struct TalkRowView: View {
     @Bindable var model: AppModel
     var trackNumber: Int?
 
+    @State private var isHovered = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -76,165 +203,266 @@ struct TalkRowView: View {
         let isFav = model.isFavorite(talk.id)
         let downloadRecord = model.userState.downloads[talk.id]
         let downloadProgress = model.downloadManager.activeProgress[talk.id]
-        let resume = model.userState.resumes[talk.id]
+        let liveProgress = progressFraction(isActive: isActive)
+        let canOpen = talk.isPlayableNatively || talk.formatLowercased == "pdf"
 
         HStack(spacing: 12) {
             if let trackNumber, trackNumber > 0 {
                 Text("\(trackNumber)")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(palette.inkSubtle)
+                    .foregroundStyle(isActive ? palette.lacquer : palette.inkSubtle)
                     .frame(width: 24, alignment: .trailing)
             }
 
-            Button {
-                model.play(talk: talk)
-            } label: {
-                ZStack {
-                    Circle()
-                        .fill(isActive ? palette.lacquer : palette.surfaceSoft)
-                        .frame(width: 34, height: 34)
-                    Image(systemName: playIconName(isActive: isActive))
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(isActive ? palette.onLacquer : iconTint(palette: palette))
-                }
-            }
-            .buttonStyle(.plain)
-            .disabled(!talk.isPlayableNatively && talk.formatLowercased != "pdf")
+            playButton(palette: palette, isActive: isActive, canOpen: canOpen)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text(talk.displayTitle)
                     .font(.system(size: 14, weight: isActive ? .semibold : .medium))
                     .foregroundStyle(isActive ? palette.lacquer : palette.ink)
-                    .lineSpacing(3)
+                    .lineSpacing(4)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
 
-                HStack(spacing: 6) {
-                    Text(talk.teacherName)
-                        .font(.caption)
-                        .foregroundStyle(palette.inkMuted)
-                        .lineLimit(1)
+                metadataStrip(palette: palette, downloadRecord: downloadRecord)
 
-                    FormatBadgeView(talk: talk)
-
-                    if let duration = talk.duration, !duration.isEmpty {
-                        Text(duration)
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(palette.inkSubtle)
-                    }
-
-                    if let size = talk.fileSize, size > 0 {
-                        Text(DhammaFormatting.formatBytes(size))
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(palette.inkSubtle)
-                    }
-
-                    if downloadRecord != nil {
-                        Label("Offline", systemImage: "arrow.down.circle.fill")
-                            .labelStyle(.iconOnly)
-                            .font(.caption2)
-                            .foregroundStyle(palette.sage)
-                    }
-
-                    if !talk.isPlayableNatively && talk.formatLowercased != "pdf" {
-                        Text("Unsupported")
-                            .font(.caption2)
-                            .foregroundStyle(palette.inkSubtle)
-                    }
-                }
-
-                if let resume, resume.progress > 0.02 && resume.progress < 0.98 {
-                    ProgressView(value: resume.progress)
-                        .tint(palette.lacquer)
-                        .controlSize(.mini)
+                if let liveProgress {
+                    BaganProgressTrack(progress: liveProgress, height: 3)
                         .frame(maxWidth: 180)
+                        .padding(.top, 1)
                 }
             }
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 6) {
-                if let progress = downloadProgress {
-                    ProgressView(value: progress)
-                        .progressViewStyle(.circular)
-                        .controlSize(.small)
-                        .tint(palette.sage)
-                } else if talk.isDownloadable {
-                    Button {
-                        if let existing = downloadRecord {
-                            Task { await model.downloadManager.removeDownload(talkId: talk.id, record: existing) }
-                        } else {
-                            model.downloadManager.startDownload(for: talk)
-                        }
-                    } label: {
-                        Image(systemName: downloadRecord != nil ? "checkmark.circle.fill" : "arrow.down.circle")
-                            .foregroundStyle(downloadRecord != nil ? palette.sage : palette.inkSubtle)
-                    }
-                    .buttonStyle(.plain)
-                    .help(downloadRecord != nil ? "Remove offline download" : "Download for offline use")
-                }
-
-                Button {
-                    model.toggleFavorite(talkId: talk.id)
-                } label: {
-                    Image(systemName: isFav ? "heart.fill" : "heart")
-                        .foregroundStyle(isFav ? palette.lacquer : palette.inkSubtle)
-                }
-                .buttonStyle(.plain)
-                .help(isFav ? "Remove from Favorites" : "Save to Favorites")
-
-                Menu {
-                    if talk.isPlayableNatively {
-                        Button("Play Now", systemImage: "play") {
-                            model.play(talk: talk)
-                        }
-                        Button("Play Next", systemImage: "text.insert") {
-                            model.enqueue(talk, playNext: true)
-                        }
-                        Button("Add to Up Next", systemImage: "text.append") {
-                            model.enqueue(talk, playNext: false)
-                        }
-                    } else if talk.formatLowercased == "pdf" {
-                        Button("Read PDF", systemImage: "doc.richtext") {
-                            model.openEbook(talk)
-                        }
-                    }
-                    #if os(iOS)
-                    if talk.formatLowercased == "mp3" {
-                        Button("Send to Apple Watch", systemImage: "applewatch") {
-                            model.sendToWatch(talk: talk)
-                        }
-                    }
-                    #endif
-                    Divider()
-                    Button(isFav ? "Unfavorite" : "Favorite", systemImage: isFav ? "heart.slash" : "heart") {
-                        model.toggleFavorite(talkId: talk.id)
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .foregroundStyle(palette.inkSubtle)
-                        .frame(width: 24, height: 24)
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-            }
+            trailingActions(
+                palette: palette,
+                isFav: isFav,
+                downloadRecord: downloadRecord,
+                downloadProgress: downloadProgress
+            )
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isActive ? palette.lacquerSoft.opacity(0.65) : palette.surface)
-        )
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(rowBackground(palette: palette, isActive: isActive))
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(isActive ? palette.lacquer.opacity(0.45) : palette.rule, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(
+                    isActive
+                        ? palette.lacquer.opacity(0.45)
+                        : (isHovered ? palette.rule.opacity(1.2) : palette.rule),
+                    lineWidth: 1
+                )
         )
         .contentShape(Rectangle())
         .onTapGesture {
-            if talk.isPlayableNatively || talk.formatLowercased == "pdf" {
-                model.play(talk: talk)
+            if canOpen {
+                model.toggleOrPlay(talk: talk)
             }
         }
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.12)) {
+                isHovered = hovering
+            }
+        }
+        #endif
+        .contextMenu {
+            talkMenuItems(isFav: isFav, downloadRecord: downloadRecord)
+        }
+    }
+
+    private func playButton(palette: BaganTheme.Palette, isActive: Bool, canOpen: Bool) -> some View {
+        Button {
+            model.toggleOrPlay(talk: talk)
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(isActive ? palette.lacquer : (isHovered ? palette.hoverWash : palette.surfaceSoft))
+                    .frame(width: 36, height: 36)
+                if isActive && model.playback.isBuffering {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(palette.onLacquer)
+                } else {
+                    Image(systemName: playIconName(isActive: isActive))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(isActive ? palette.onLacquer : iconTint(palette: palette))
+                }
+            }
+            .frame(minWidth: 38, minHeight: 38)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!canOpen)
+        .accessibilityLabel(isActive && model.playback.isPlaying ? "Pause \(talk.displayTitle)" : "Play \(talk.displayTitle)")
+    }
+
+    private func metadataStrip(palette: BaganTheme.Palette, downloadRecord: DownloadRecord?) -> some View {
+        HStack(spacing: 6) {
+            Text(talk.teacherName)
+                .font(.caption)
+                .foregroundStyle(palette.inkMuted)
+                .lineLimit(1)
+
+            FormatBadgeView(talk: talk)
+
+            if let duration = talk.duration, !duration.isEmpty {
+                Text(duration)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(palette.inkSubtle)
+            }
+
+            if let size = talk.fileSize, size > 0 {
+                Text(DhammaFormatting.formatBytes(size))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(palette.inkSubtle)
+            }
+
+            if downloadRecord != nil {
+                Label("Offline", systemImage: "arrow.down.circle.fill")
+                    .labelStyle(.iconOnly)
+                    .font(.caption2)
+                    .foregroundStyle(palette.sage)
+            }
+
+            if !talk.isPlayableNatively && talk.formatLowercased != "pdf" {
+                Text("Unsupported")
+                    .font(.caption2)
+                    .foregroundStyle(palette.inkSubtle)
+            }
+        }
+    }
+
+    private func trailingActions(
+        palette: BaganTheme.Palette,
+        isFav: Bool,
+        downloadRecord: DownloadRecord?,
+        downloadProgress: Double?
+    ) -> some View {
+        HStack(spacing: 4) {
+            if let progress = downloadProgress {
+                ProgressView(value: progress)
+                    .progressViewStyle(.circular)
+                    .controlSize(.small)
+                    .tint(palette.sage)
+                    .frame(width: 32, height: 32)
+            } else if talk.isDownloadable {
+                Button {
+                    if let existing = downloadRecord {
+                        Task { await model.downloadManager.removeDownload(talkId: talk.id, record: existing) }
+                    } else {
+                        model.downloadManager.startDownload(for: talk)
+                    }
+                } label: {
+                    Image(systemName: downloadRecord != nil ? "checkmark.circle.fill" : "arrow.down.circle")
+                        .font(.system(size: 15))
+                        .foregroundStyle(downloadRecord != nil ? palette.sage : palette.inkSubtle)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(downloadRecord != nil ? "Remove offline download" : "Download for offline use")
+                .accessibilityLabel(downloadRecord != nil ? "Remove offline download" : "Download for offline use")
+            }
+
+            Button {
+                model.toggleFavorite(talkId: talk.id)
+            } label: {
+                Image(systemName: isFav ? "heart.fill" : "heart")
+                    .font(.system(size: 15))
+                    .foregroundStyle(isFav ? palette.lacquer : palette.inkSubtle)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(isFav ? "Remove from Favorites" : "Save to Favorites")
+            .accessibilityLabel(isFav ? "Remove from Favorites" : "Save to Favorites")
+
+            Menu {
+                talkMenuItems(isFav: isFav, downloadRecord: downloadRecord)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 14))
+                    .foregroundStyle(palette.inkSubtle)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .accessibilityLabel("More actions")
+        }
+    }
+
+    @ViewBuilder
+    private func talkMenuItems(isFav: Bool, downloadRecord: DownloadRecord?) -> some View {
+        let isActive = model.playback.currentTalk?.id == talk.id
+        if talk.isPlayableNatively {
+            Button(
+                isActive && model.playback.isPlaying ? "Pause" : "Play Now",
+                systemImage: isActive && model.playback.isPlaying ? "pause" : "play"
+            ) {
+                model.toggleOrPlay(talk: talk)
+            }
+            Button("Play Next", systemImage: "text.insert") {
+                model.enqueue(talk, playNext: true)
+            }
+            Button("Add to Up Next", systemImage: "text.append") {
+                model.enqueue(talk, playNext: false)
+            }
+        } else if talk.formatLowercased == "pdf" {
+            Button("Read PDF", systemImage: "doc.richtext") {
+                model.openEbook(talk)
+            }
+        }
+
+        if talk.isDownloadable {
+            if let existing = downloadRecord {
+                Button("Remove Download", systemImage: "trash", role: .destructive) {
+                    Task { await model.downloadManager.removeDownload(talkId: talk.id, record: existing) }
+                }
+            } else {
+                Button("Download Offline", systemImage: "arrow.down.circle") {
+                    model.downloadManager.startDownload(for: talk)
+                }
+            }
+        }
+
+        #if os(iOS)
+        if talk.formatLowercased == "mp3" {
+            Button("Send to Apple Watch", systemImage: "applewatch") {
+                model.sendToWatch(talk: talk)
+            }
+        }
+        #endif
+
+        Divider()
+
+        Button(isFav ? "Remove from Favorites" : "Save to Favorites", systemImage: isFav ? "heart.slash" : "heart") {
+            model.toggleFavorite(talkId: talk.id)
+        }
+    }
+
+    private func rowBackground(palette: BaganTheme.Palette, isActive: Bool) -> some View {
+        let fill: Color = if isActive {
+            palette.lacquerSoft.opacity(0.65)
+        } else if isHovered {
+            palette.surfaceSoft
+        } else {
+            palette.surface
+        }
+        return RoundedRectangle(cornerRadius: 11, style: .continuous).fill(fill)
+    }
+
+    private func progressFraction(isActive: Bool) -> Double? {
+        if isActive && model.playback.duration > 0 {
+            let ratio = model.playback.currentTime / model.playback.duration
+            return ratio > 0.005 ? min(ratio, 1) : nil
+        }
+        if let resume = model.userState.resumes[talk.id], resume.progress > 0.02 && resume.progress < 0.98 {
+            return resume.progress
+        }
+        return nil
     }
 
     private func playIconName(isActive: Bool) -> String {
@@ -255,18 +483,39 @@ struct TalkRowView: View {
 struct BaganSectionHeading: View {
     let title: String
     var subtitle: String?
+    var actionTitle: String?
+    var action: (() -> Void)?
+
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let palette = BaganTheme.palette(for: colorScheme)
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(BaganTheme.headingFont(size: 21))
-                .foregroundStyle(palette.ink)
-            if let subtitle {
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(palette.inkMuted)
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(BaganTheme.headingFont(size: 20))
+                    .foregroundStyle(palette.ink)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(palette.inkMuted)
+                }
+            }
+            Spacer(minLength: 8)
+            if let actionTitle, let action {
+                Button(action: action) {
+                    HStack(spacing: 3) {
+                        Text(actionTitle)
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.lacquer)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
     }
@@ -283,9 +532,9 @@ struct BaganEmptyCard: View {
 
     var body: some View {
         let palette = BaganTheme.palette(for: colorScheme)
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 28))
+                .font(.system(size: 28, weight: .light))
                 .foregroundStyle(palette.inkSubtle)
             Text(title)
                 .font(.headline)
@@ -294,16 +543,16 @@ struct BaganEmptyCard: View {
                 .font(.subheadline)
                 .foregroundStyle(palette.inkMuted)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 340)
+                .frame(maxWidth: 360)
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .buttonStyle(.borderedProminent)
-                    .tint(palette.lacquer)
+                    .buttonStyle(BaganPrimaryButtonStyle())
                     .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(28)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 32)
         .background(palette.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)

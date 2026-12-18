@@ -1,0 +1,338 @@
+import DhammaCore
+import SwiftUI
+
+struct NowPlayingSheetView: View {
+    @Bindable var model: AppModel
+    @State private var isScrubbing = false
+    @State private var scrubPosition: Double = 0
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = BaganTheme.palette(for: colorScheme)
+        let playback = model.playback
+
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 24) {
+                    if let talk = playback.currentTalk {
+                        nowPlayingArtwork(talk: talk, palette: palette)
+                        nowPlayingTitleBlock(talk: talk, palette: palette)
+
+                        if let error = playback.errorMessage {
+                            errorBanner(error: error, palette: palette)
+                        }
+
+                        scrubberSection(palette: palette)
+                        transportSection(palette: palette)
+                        secondaryControlsBar(palette: palette)
+                        talkActionBar(talk: talk, palette: palette)
+
+                        if !model.queueTalks.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                BaganSectionHeading(
+                                    title: "Up Next",
+                                    subtitle: "\(model.queueTalks.count) queued"
+                                )
+                                ForEach(model.queueTalks.prefix(10)) { queued in
+                                    TalkRowView(talk: queued, model: model)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 4)
+                        }
+                    } else {
+                        BaganEmptyCard(
+                            icon: "waveform",
+                            title: "Nothing playing",
+                            message: "Pick a talk from your library or Explore to begin."
+                        )
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: 580)
+                .frame(maxWidth: .infinity)
+            }
+            .background(palette.paper)
+            .navigationTitle("Now Playing")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        #if os(iOS)
+        .presentationDragIndicator(.visible)
+        #elseif os(macOS)
+        .frame(minWidth: 480, minHeight: 580)
+        #endif
+        .onAppear {
+            scrubPosition = playback.currentTime
+        }
+        .onChange(of: playback.currentTime) { _, newVal in
+            if !isScrubbing { scrubPosition = newVal }
+        }
+    }
+
+    private func nowPlayingArtwork(talk: Talk, palette: BaganTheme.Palette) -> some View {
+        ZStack {
+            Circle()
+                .fill(palette.goldSoft.opacity(0.65))
+                .frame(width: 172, height: 172)
+            if let teacherId = talk.teacherId {
+                TeacherAvatarView(
+                    teacherId: teacherId,
+                    teacherName: talk.teacherName,
+                    size: 152,
+                    isFeatured: FeaturedTeachers.isFeatured(teacherId)
+                )
+            } else {
+                Image(systemName: "waveform")
+                    .font(.system(size: 44, weight: .light))
+                    .foregroundStyle(palette.gold)
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    private func nowPlayingTitleBlock(talk: Talk, palette: BaganTheme.Palette) -> some View {
+        VStack(spacing: 8) {
+            Text(talk.displayTitle)
+                .font(BaganTheme.headingFont(size: 21))
+                .foregroundStyle(palette.ink)
+                .multilineTextAlignment(.center)
+                .lineSpacing(5)
+            Text(talk.teacherName)
+                .font(.subheadline)
+                .foregroundStyle(palette.inkMuted)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 8) {
+                FormatBadgeView(talk: talk)
+                if model.userState.downloads[talk.id] != nil {
+                    Label("Offline", systemImage: "arrow.down.circle.fill")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(palette.sage)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+    }
+
+    private func errorBanner(error: String, palette: BaganTheme.Palette) -> some View {
+        HStack {
+            Text(error)
+                .font(.caption)
+                .foregroundStyle(palette.danger)
+            Spacer()
+            Button("Retry") { model.playback.retryCurrentTalk() }
+                .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+        }
+        .padding(12)
+        .background(palette.dangerSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func scrubberSection(palette: BaganTheme.Palette) -> some View {
+        let playback = model.playback
+        let elapsed = isScrubbing ? scrubPosition : playback.currentTime
+        let remaining = max(0, playback.duration - elapsed)
+
+        return VStack(spacing: 4) {
+            BaganScrubber(
+                value: $scrubPosition,
+                range: 0...max(playback.duration, 1),
+                isDisabled: playback.duration <= 0,
+                trackHeight: 5,
+                thumbSize: 14,
+                alwaysShowThumb: true,
+                accessibilityLabelText: "Playback position"
+            ) { editing in
+                isScrubbing = editing
+                if !editing {
+                    playback.seek(to: scrubPosition)
+                }
+            }
+
+            HStack {
+                Text(DhammaFormatting.formatDuration(elapsed))
+                Spacer()
+                Text(playback.duration > 0 ? "-\(DhammaFormatting.formatDuration(remaining))" : "--:--")
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(palette.inkSubtle)
+        }
+    }
+
+    private func transportSection(palette: BaganTheme.Palette) -> some View {
+        let playback = model.playback
+        return HStack(spacing: 28) {
+            Button {
+                model.updateSettings { $0.repeatMode = $0.repeatMode.next }
+            } label: {
+                Image(systemName: playback.repeatMode.systemImage)
+                    .font(.title3)
+                    .foregroundStyle(playback.repeatMode == .off ? palette.inkSubtle : palette.lacquer)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(playback.repeatMode.label)
+
+            Button { playback.skip(by: -15) } label: {
+                Image(systemName: "gobackward.15")
+                    .font(.title2)
+                    .frame(width: 48, height: 48)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Skip backward 15 seconds")
+
+            Button { playback.togglePlayPause() } label: {
+                ZStack {
+                    Circle()
+                        .fill(palette.lacquer)
+                        .frame(width: 68, height: 68)
+                    if playback.isBuffering {
+                        ProgressView().tint(palette.onLacquer)
+                    } else {
+                        Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.title)
+                            .foregroundStyle(palette.onLacquer)
+                            .offset(x: playback.isPlaying ? 0 : 2)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(playback.isPlaying ? "Pause" : "Play")
+
+            Button { playback.skip(by: 15) } label: {
+                Image(systemName: "goforward.15")
+                    .font(.title2)
+                    .frame(width: 48, height: 48)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Skip forward 15 seconds")
+
+            Button { Task { await model.advanceToNextInQueue() } } label: {
+                Image(systemName: "forward.end.fill")
+                    .font(.title3)
+                    .foregroundStyle(model.queueTalks.isEmpty ? palette.inkSubtle.opacity(0.45) : palette.ink)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .disabled(model.queueTalks.isEmpty)
+            .accessibilityLabel("Next track")
+        }
+        .foregroundStyle(palette.ink)
+    }
+
+    private func secondaryControlsBar(palette: BaganTheme.Palette) -> some View {
+        let playback = model.playback
+        return HStack(spacing: 12) {
+            Menu {
+                ForEach(PlaybackSettings.validRates, id: \.self) { rate in
+                    Button(DhammaFormatting.formatRate(rate)) {
+                        model.updateSettings { $0.playbackRate = rate }
+                    }
+                }
+            } label: {
+                Label(DhammaFormatting.formatRate(playback.playbackRate), systemImage: "gauge.with.needle")
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(palette.surfaceSoft, in: Capsule())
+                    .foregroundStyle(palette.ink)
+            }
+
+            Menu {
+                ForEach(SleepTimerOption.presets) { option in
+                    Button(option.label) { playback.setSleepTimer(option) }
+                }
+            } label: {
+                Label(sleepTimerBadgeText, systemImage: playback.sleepTimerOption == .off ? "moon" : "moon.fill")
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        playback.sleepTimerOption == .off ? palette.surfaceSoft : palette.lacquerSoft,
+                        in: Capsule()
+                    )
+                    .foregroundStyle(playback.sleepTimerOption == .off ? palette.ink : palette.lacquer)
+            }
+
+            AirPlayRoutePickerView()
+                .frame(width: 36, height: 36)
+                .background(palette.surfaceSoft, in: Circle())
+        }
+    }
+
+    private func talkActionBar(talk: Talk, palette: BaganTheme.Palette) -> some View {
+        let isFav = model.isFavorite(talk.id)
+        let downloadProgress = model.downloadManager.activeProgress[talk.id]
+
+        return HStack(spacing: 10) {
+            Button {
+                model.toggleFavorite(talkId: talk.id)
+            } label: {
+                Label(
+                    isFav ? "Favorited" : "Favorite",
+                    systemImage: isFav ? "heart.fill" : "heart"
+                )
+            }
+            .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+            .foregroundStyle(isFav ? palette.lacquer : palette.ink)
+
+            if talk.isDownloadable {
+                let downloaded = model.userState.downloads[talk.id] != nil
+                if let progress = downloadProgress {
+                    HStack(spacing: 6) {
+                        ProgressView(value: progress)
+                            .progressViewStyle(.circular)
+                            .controlSize(.small)
+                            .tint(palette.sage)
+                        Text("\(Int(progress * 100))%")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(palette.sage)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(palette.sageSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                } else {
+                    Button {
+                        if let rec = model.userState.downloads[talk.id] {
+                            Task { await model.downloadManager.removeDownload(talkId: talk.id, record: rec) }
+                        } else {
+                            model.downloadManager.startDownload(for: talk)
+                        }
+                    } label: {
+                        Label(
+                            downloaded ? "Offline" : "Download",
+                            systemImage: downloaded ? "checkmark.circle.fill" : "arrow.down.circle"
+                        )
+                    }
+                    .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+                    .foregroundStyle(downloaded ? palette.sage : palette.ink)
+                }
+            }
+
+            #if os(iOS)
+            if talk.formatLowercased == "mp3" {
+                Button {
+                    model.sendToWatch(talk: talk)
+                } label: {
+                    Label("Watch", systemImage: "applewatch")
+                }
+                .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+            }
+            #endif
+        }
+    }
+
+    private var sleepTimerBadgeText: String {
+        if let remaining = model.playback.sleepTimerRemaining {
+            return DhammaFormatting.formatDuration(remaining)
+        }
+        return model.playback.sleepTimerOption.label
+    }
+}

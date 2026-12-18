@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		16A4AB1D0E510E2CAB412F70 /* dhamma.db in Resources */ = {isa = PBXBuildFile; fileRef = 090CEE4A68DD8EEE3B160A15 /* dhamma.db */; };
 		1C518DDB0D1B6556F1C0E28C /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63C591B1EE6C4845CC5F2D40 /* AppModel.swift */; };
+		1F60C78693A8613BB9472565 /* ScenarioRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0815779A40EC2CE15528C95E /* ScenarioRunner.swift */; };
+		2511E73333C4DD0B2F7370DA /* ScenarioMacCapturer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2503BA054ACF3720B72B073A /* ScenarioMacCapturer.swift */; };
 		382525207C65B6B67F43AF78 /* TeachersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89215080598AA66DE742EB15 /* TeachersView.swift */; };
 		4844DCC24DCC67108382798F /* WatchAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13CF9AA94B7CAECDC4AFF889 /* WatchAppModel.swift */; };
 		4D3BD5E17D141B1C337D7E32 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = DE276EC27CFFE1F2EB891E18 /* AppIcon.icon */; };
@@ -31,7 +33,10 @@
 		B1CA5EFE954431A122292F23 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4EEE0FA831B60F55F1A53E94 /* Localizable.xcstrings */; };
 		BB965D1C9C7E74247DE311A6 /* DhammaEchoWatchWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95C52708D5EC8CCFA1A81562 /* DhammaEchoWatchWidgets.swift */; };
 		C5191B445C8A1CDE83BDA76F /* CommonComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D64164F84459BE6AD07714E4 /* CommonComponents.swift */; };
+		C934EAE6BD2A9FA9DEA098DF /* WatchScenarioRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16B5482D78F251F50D7D4CEF /* WatchScenarioRunner.swift */; };
+		D2ADD39B7E975EDD04E12FCC /* BaganSidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1675698D1C44082A29BDB3EB /* BaganSidebarView.swift */; };
 		D34992E760766AF41A394D0E /* DhammaEchoWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20E5823513BF2ACD18AAB09 /* DhammaEchoWatchApp.swift */; };
+		D37A419BAE1ED65FC9542768 /* NowPlayingSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 549EC6D950AFC4892FA855EF /* NowPlayingSheetView.swift */; };
 		F21BE4590A4729D31E407A70 /* DhammaEchoWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B1EB9D282DB0F617B1DCDDEC /* DhammaEchoWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F9ACC1799B57122945797068 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E8F4BDA41935C98941A109 /* HomeView.swift */; };
 		FA534E00918DCDCB00FE5929 /* BaganTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6977158B7D80A2E9D2ACECCA /* BaganTheme.swift */; };
@@ -82,12 +87,17 @@
 
 /* Begin PBXFileReference section */
 		010FC42F79D289DB7D782A0B /* Fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Fonts; path = Resources/Fonts; sourceTree = SOURCE_ROOT; };
+		0815779A40EC2CE15528C95E /* ScenarioRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioRunner.swift; sourceTree = "<group>"; };
 		090CEE4A68DD8EEE3B160A15 /* dhamma.db */ = {isa = PBXFileReference; path = dhamma.db; sourceTree = "<group>"; };
 		13CF9AA94B7CAECDC4AFF889 /* WatchAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchAppModel.swift; sourceTree = "<group>"; };
+		1675698D1C44082A29BDB3EB /* BaganSidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BaganSidebarView.swift; sourceTree = "<group>"; };
+		16B5482D78F251F50D7D4CEF /* WatchScenarioRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchScenarioRunner.swift; sourceTree = "<group>"; };
+		2503BA054ACF3720B72B073A /* ScenarioMacCapturer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioMacCapturer.swift; sourceTree = "<group>"; };
 		2868DB2174AEDE460C453320 /* DhammaCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DhammaCore; path = Packages/DhammaCore; sourceTree = SOURCE_ROOT; };
 		35E8F4BDA41935C98941A109 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		4ABD2763354E306469538B44 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		4EEE0FA831B60F55F1A53E94 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		549EC6D950AFC4892FA855EF /* NowPlayingSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingSheetView.swift; sourceTree = "<group>"; };
 		5D09FC73F89C819160635FF6 /* Teachers */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Teachers; path = Resources/Teachers; sourceTree = SOURCE_ROOT; };
 		63C591B1EE6C4845CC5F2D40 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		6977158B7D80A2E9D2ACECCA /* BaganTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BaganTheme.swift; sourceTree = "<group>"; };
@@ -154,9 +164,19 @@
 		17B4600764C75949307D9EA1 /* Components */ = {
 			isa = PBXGroup;
 			children = (
+				1675698D1C44082A29BDB3EB /* BaganSidebarView.swift */,
 				D64164F84459BE6AD07714E4 /* CommonComponents.swift */,
 			);
 			path = Components;
+			sourceTree = "<group>";
+		};
+		1D3A4C0E69142E9CA9386861 /* Debug */ = {
+			isa = PBXGroup;
+			children = (
+				2503BA054ACF3720B72B073A /* ScenarioMacCapturer.swift */,
+				0815779A40EC2CE15528C95E /* ScenarioRunner.swift */,
+			);
+			path = Debug;
 			sourceTree = "<group>";
 		};
 		30446E8CD9FD5F2335405078 /* Products */ = {
@@ -177,6 +197,7 @@
 				35E8F4BDA41935C98941A109 /* HomeView.swift */,
 				E1AC7468009EC2D3C487A6BD /* LibraryView.swift */,
 				877C70F898C7C93751C984A9 /* ModalViews.swift */,
+				549EC6D950AFC4892FA855EF /* NowPlayingSheetView.swift */,
 				6A42380A5DE876F9E207C373 /* PlayerViews.swift */,
 				4ABD2763354E306469538B44 /* SettingsView.swift */,
 				89215080598AA66DE742EB15 /* TeachersView.swift */,
@@ -226,6 +247,7 @@
 				E1663FA88541919394277412 /* DhammaEchoApp.swift */,
 				E865AE90C1BBFECE92E600EC /* Info.plist */,
 				17B4600764C75949307D9EA1 /* Components */,
+				1D3A4C0E69142E9CA9386861 /* Debug */,
 				48440A6C49BAC5B7CCE6B9A4 /* Resources */,
 				8FF9C60A47B663AA0786B8FD /* State */,
 				F4B4B251C05C6695838E5B08 /* Theme */,
@@ -260,6 +282,7 @@
 				E20E5823513BF2ACD18AAB09 /* DhammaEchoWatchApp.swift */,
 				DDEBCF11686159052F87DE8F /* Info.plist */,
 				13CF9AA94B7CAECDC4AFF889 /* WatchAppModel.swift */,
+				16B5482D78F251F50D7D4CEF /* WatchScenarioRunner.swift */,
 				AFCAB2409F02C72793CC01F0 /* Views */,
 			);
 			path = DhammaEchoWatch;
@@ -427,6 +450,7 @@
 				D34992E760766AF41A394D0E /* DhammaEchoWatchApp.swift in Sources */,
 				4844DCC24DCC67108382798F /* WatchAppModel.swift in Sources */,
 				5E9801622ECC8475798A553C /* WatchRootView.swift in Sources */,
+				C934EAE6BD2A9FA9DEA098DF /* WatchScenarioRunner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -443,6 +467,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1C518DDB0D1B6556F1C0E28C /* AppModel.swift in Sources */,
+				D2ADD39B7E975EDD04E12FCC /* BaganSidebarView.swift in Sources */,
 				FA534E00918DCDCB00FE5929 /* BaganTheme.swift in Sources */,
 				9399077E498D2C7D8E430438 /* CollectionsView.swift in Sources */,
 				C5191B445C8A1CDE83BDA76F /* CommonComponents.swift in Sources */,
@@ -451,7 +476,10 @@
 				F9ACC1799B57122945797068 /* HomeView.swift in Sources */,
 				7FB95E7B511EC5DF4BD66F85 /* LibraryView.swift in Sources */,
 				AA10882E6341DAC7882D912A /* ModalViews.swift in Sources */,
+				D37A419BAE1ED65FC9542768 /* NowPlayingSheetView.swift in Sources */,
 				8B0E47BB11C90DF0C935D5CA /* PlayerViews.swift in Sources */,
+				2511E73333C4DD0B2F7370DA /* ScenarioMacCapturer.swift in Sources */,
+				1F60C78693A8613BB9472565 /* ScenarioRunner.swift in Sources */,
 				9ADB3E640F55E0DFC6A2B3DE /* SettingsView.swift in Sources */,
 				382525207C65B6B67F43AF78 /* TeachersView.swift in Sources */,
 			);

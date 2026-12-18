@@ -1,5 +1,4 @@
 import Foundation
-import GRDB
 import Testing
 @testable import DhammaCore
 
@@ -134,49 +133,5 @@ struct DhammaCoreTests {
         #expect(pending.contains(where: { $0.recordKind == .favorite && $0.recordKey == "42" }))
         #expect(pending.contains(where: { $0.recordKind == .resume && $0.recordKey == "42" }))
         #expect(pending.contains(where: { $0.recordKind == .queue && $0.recordKey == "primary" }))
-    }
-
-    @Test("LegacyStateImporter imports Rust state.sqlite strictly read-only without modifying source")
-    func legacySnapshotImport() async throws {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("dhamma-legacy-test-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tempDir) }
-
-        let legacyURL = tempDir.appendingPathComponent("state.sqlite")
-        let legacyQueue = try DatabaseQueue(path: legacyURL.path)
-        try await legacyQueue.write { db in
-            try db.execute(sql: """
-            CREATE TABLE favorites (talk_id INTEGER PRIMARY KEY, added_at INTEGER NOT NULL);
-            CREATE TABLE history (talk_id INTEGER PRIMARY KEY, played_at INTEGER NOT NULL);
-            CREATE TABLE resume (talk_id INTEGER PRIMARY KEY, position REAL NOT NULL, duration REAL NOT NULL, updated_at INTEGER NOT NULL);
-            CREATE TABLE queue (position INTEGER PRIMARY KEY, talk_id INTEGER NOT NULL);
-            CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-            INSERT INTO favorites VALUES (101, 1700000001);
-            INSERT INTO history VALUES (101, 1700000002);
-            INSERT INTO resume VALUES (101, 95.5, 420.0, 1700000003);
-            INSERT INTO queue VALUES (0, 101), (1, 202);
-            INSERT INTO meta VALUES (
-                'settings',
-                '{"playback_rate":1.25,"browse_limit":50,"theme":"dark","volume":0.8,"muted":false,"repeat_mode":"all"}'
-            );
-            """)
-        }
-
-        let targetStore = try UserStateStore(inMemory: true)
-        let report = try await LegacyStateImporter.importFromSnapshot(sourceURL: legacyURL, into: targetStore)
-        #expect(report.favoritesImported == 1)
-        #expect(report.historyImported == 1)
-        #expect(report.resumesImported == 1)
-        #expect(report.queueImported == 2)
-        #expect(report.settingsImported == true)
-
-        let snap = try await targetStore.snapshot()
-        #expect(snap.favoriteIDs.contains(101))
-        #expect(snap.resumes[101]?.position == 95.5)
-        #expect(snap.queue == [101, 202])
-        #expect(snap.settings.playbackRate == 1.25)
-        #expect(snap.settings.theme == .dark)
-        #expect(snap.settings.repeatMode == .all)
     }
 }

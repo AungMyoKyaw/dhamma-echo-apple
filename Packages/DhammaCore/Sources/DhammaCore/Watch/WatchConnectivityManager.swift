@@ -50,6 +50,20 @@ public final class WatchConnectivityManager: NSObject {
         persistLocalWatchManifest()
     }
 
+    #if DEBUG
+    public func configureScenarioPreview(
+        syncedSnapshot: WatchLibrarySnapshot,
+        localWatchTracks: [WatchTrackMetadata] = [],
+        transferredTalkIDs: Set<Int64> = [],
+        activeTransferProgress: [Int64: Double] = [:]
+    ) {
+        self.syncedSnapshot = syncedSnapshot
+        self.localWatchTracks = localWatchTracks
+        self.transferredTalkIDs = transferredTalkIDs
+        self.activeTransferProgress = activeTransferProgress
+    }
+    #endif
+
     // MARK: - iPhone -> Watch Operations
 
     public func pushLibrarySnapshot(_ snapshot: WatchLibrarySnapshot) {

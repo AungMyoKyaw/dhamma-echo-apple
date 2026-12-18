@@ -3,6 +3,15 @@ import Foundation
 import Observation
 import SwiftUI
 
+public enum LibrarySegment: String, CaseIterable, Hashable, Identifiable {
+    case favorites = "Favorites"
+    case history = "History"
+    case downloads = "Downloads"
+    case queue = "Queue"
+
+    public var id: String { rawValue }
+}
+
 public enum AppRoute: String, CaseIterable, Hashable, Identifiable {
     case home
     case explore
@@ -47,6 +56,8 @@ public final class AppModel {
     public let watchBridge: WatchConnectivityManager
 
     public var selectedRoute: AppRoute = .home
+    public var pendingExploreKind: MediaKind?
+    public var pendingLibrarySegment: LibrarySegment?
     public var summary: CatalogueSummary = .empty
     public var featuredTeachers: [Teacher] = []
     public var categories: [CategoryItem] = []
@@ -66,6 +77,17 @@ public final class AppModel {
     public var toastMessage: String?
     public var bootstrapError: String?
 
+    #if DEBUG
+    public var scenarioExploreSearch = ""
+    public var scenarioExploreLanguage: String?
+    public var scenarioExplorePlayableOnly = false
+    public var scenarioTeachersFeaturedOnly = false
+    public var scenarioQuickJumpQuery = ""
+    public var scenarioTeacherDestination: Teacher?
+    public var scenarioCollectionDestination: CollectionSummary?
+    public var scenarioOpenMobileSettings = false
+    #endif
+
     public init() {
         BaganTheme.registerBundledFonts()
 
@@ -78,14 +100,34 @@ public final class AppModel {
         }
 
         let openedState: UserStateStore
+        let customDownloadsDir: URL?
+        #if DEBUG
+        if ScenarioRunner.currentScenarioID != nil {
+            openedState = (try? UserStateStore(inMemory: true))!
+            customDownloadsDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("DhammaEchoScenarioDownloads", isDirectory: true)
+        } else if let diskStore = try? UserStateStore(databaseURL: AppStoragePaths.userStateDatabaseURL()) {
+            openedState = diskStore
+            customDownloadsDir = nil
+        } else {
+            openedState = (try? UserStateStore(inMemory: true))!
+            customDownloadsDir = nil
+        }
+        #else
         if let diskStore = try? UserStateStore(databaseURL: AppStoragePaths.userStateDatabaseURL()) {
             openedState = diskStore
         } else {
             openedState = (try? UserStateStore(inMemory: true))!
         }
+        customDownloadsDir = nil
+        #endif
         self.stateStore = openedState
         self.syncManager = CloudKitSyncManager(store: openedState)
-        self.downloadManager = DownloadManager(store: openedState)
+        if let customDownloadsDir {
+            self.downloadManager = DownloadManager(store: openedState, downloadsDirectory: customDownloadsDir)
+        } else {
+            self.downloadManager = DownloadManager(store: openedState)
+        }
         self.playback = PlaybackController()
         self.watchBridge = WatchConnectivityManager()
 
@@ -94,6 +136,12 @@ public final class AppModel {
 
     public func bootstrap() async {
         await refreshCatalogueOverview()
+        #if DEBUG
+        if let scenarioID = ScenarioRunner.currentScenarioID {
+            await ScenarioRunner.apply(scenarioID: scenarioID, to: self)
+            return
+        }
+        #endif
         await refreshUserState()
         playback.applySettings(userState.settings)
         await syncManager.configure(enabled: userState.settings.iCloudSyncEnabled)
@@ -142,7 +190,34 @@ public final class AppModel {
         }
     }
 
+    // MARK: - Navigation Helpers
+
+    public func openExplore(kind: MediaKind = .all) {
+        pendingExploreKind = kind
+        selectedRoute = .explore
+    }
+
+    public func openLibrary(segment: LibrarySegment) {
+        pendingLibrarySegment = segment
+        selectedRoute = .library
+    }
+
     // MARK: - Playback & Queue
+
+    public func toggleOrPlay(talk: Talk) {
+        if playback.currentTalk?.id == talk.id {
+            if talk.isVideo {
+                isVideoPresented = true
+                if !playback.isPlaying {
+                    playback.resume()
+                }
+            } else {
+                playback.togglePlayPause()
+            }
+            return
+        }
+        play(talk: talk)
+    }
 
     public func play(talk: Talk) {
         if talk.isEbook {
@@ -356,24 +431,6 @@ public final class AppModel {
             await refreshUserState()
             await syncManager.configure(enabled: next.iCloudSyncEnabled)
             await syncManager.schedulePendingChanges()
-        }
-    }
-
-    public func importLegacyDatabase(from url: URL) async {
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer {
-            if accessed { url.stopAccessingSecurityScopedResource() }
-        }
-        do {
-            let report = try await LegacyStateImporter.importFromSnapshot(sourceURL: url, into: stateStore)
-            await refreshUserState()
-            playback.applySettings(userState.settings)
-            await syncManager.schedulePendingChanges()
-            let msg = "Imported \(report.favoritesImported) favorites, "
-                + "\(report.historyImported) history, \(report.resumesImported) resume points."
-            showToast(msg)
-        } catch {
-            showToast(error.localizedDescription)
         }
     }
 

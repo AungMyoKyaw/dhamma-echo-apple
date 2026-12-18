@@ -6,109 +6,177 @@ struct HomeView: View {
     var onSelectTeacher: (Teacher) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    private var isCompactWidth: Bool {
+        #if os(iOS)
+        return horizontalSizeClass == .compact
+        #else
+        return false
+        #endif
+    }
 
     var body: some View {
         let palette = BaganTheme.palette(for: colorScheme)
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                headerSection(palette: palette)
+            VStack(alignment: .leading, spacing: isCompactWidth ? 22 : 18) {
+                headerAndCatalogueBar(palette: palette)
 
                 if let resumeTalk = model.playback.currentTalk ?? model.recentTalks.first {
-                    resumeHeroCard(talk: resumeTalk, palette: palette)
+                    continueListeningCard(talk: resumeTalk, palette: palette)
                 }
-
-                statsStrip(palette: palette)
 
                 if !model.featuredTeachers.isEmpty {
                     featuredTeachersSection(palette: palette)
                 }
 
                 recentListeningSection(palette: palette)
+
+                if !model.favoriteTalks.isEmpty {
+                    favoritesPreviewSection(palette: palette)
+                }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 20)
-            .frame(maxWidth: 1200, alignment: .leading)
+            .padding(.horizontal, isCompactWidth ? 16 : 24)
+            .padding(.top, isCompactWidth ? 8 : 14)
+            .padding(.bottom, isCompactWidth ? 36 : 24)
+            .frame(maxWidth: 1160, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .background(palette.paper)
-        .navigationTitle("Dhamma Echo")
+        .navigationTitle(isCompactWidth ? "Dhamma Echo" : "Home")
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(isCompactWidth ? .large : .inline)
         #endif
     }
 
-    private func headerSection(palette: BaganTheme.Palette) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Dhamma, without the noise.")
-                .font(BaganTheme.displayFont(size: 28))
-                .foregroundStyle(palette.ink)
-            Text("A quiet listening room for Myanmar Dhamma audio, video, and manuscripts.")
-                .font(.subheadline)
-                .foregroundStyle(palette.inkMuted)
+    // MARK: - Editorial Header & Interactive Catalogue Bar
+
+    private func headerAndCatalogueBar(palette: BaganTheme.Palette) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if !isCompactWidth {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Listening Room")
+                            .font(BaganTheme.displayFont(size: 26))
+                            .foregroundStyle(palette.ink)
+                        Text("Myanmar Dhamma audio, video, and manuscripts — quiet, offline-ready, and yours.")
+                            .font(.subheadline)
+                            .foregroundStyle(palette.inkMuted)
+                    }
+                    Spacer()
+                }
+            } else {
+                Text("Quiet Myanmar Dhamma audio, video, and manuscripts.")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.inkMuted)
+            }
+
+            catalogueQuickBar(palette: palette)
         }
     }
 
-    private func resumeHeroCard(talk: Talk, palette: BaganTheme.Palette) -> some View {
-        let resume = model.userState.resumes[talk.id]
-        let isPlayingThis = model.playback.currentTalk?.id == talk.id && model.playback.isPlaying
+    private struct CatalogueTile: Identifiable {
+        let id: String
+        let label: String
+        let count: String
+        let icon: String
+        let accent: Color
+        let tintSoft: Color
+        let action: () -> Void
+    }
 
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("Continue Listening", systemImage: "headphones")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(palette.lacquer)
-                Spacer()
-                FormatBadgeView(talk: talk)
+    private func catalogueQuickBar(palette: BaganTheme.Palette) -> some View {
+        let tiles: [CatalogueTile] = [
+            CatalogueTile(
+                id: "audio",
+                label: "Audio Talks",
+                count: DhammaFormatting.formatNumber(model.summary.audioCount),
+                icon: "waveform",
+                accent: palette.gold,
+                tintSoft: palette.goldSoft,
+                action: { model.openExplore(kind: .audio) }
+            ),
+            CatalogueTile(
+                id: "video",
+                label: "Videos",
+                count: DhammaFormatting.formatNumber(model.summary.videoCount),
+                icon: "play.rectangle",
+                accent: palette.lacquer,
+                tintSoft: palette.lacquerSoft,
+                action: { model.openExplore(kind: .video) }
+            ),
+            CatalogueTile(
+                id: "ebooks",
+                label: "eBooks",
+                count: DhammaFormatting.formatNumber(model.summary.ebookCount),
+                icon: "book.closed",
+                accent: palette.sage,
+                tintSoft: palette.sageSoft,
+                action: { model.openExplore(kind: .ebook) }
+            ),
+            CatalogueTile(
+                id: "teachers",
+                label: "Teachers",
+                count: DhammaFormatting.formatNumber(model.summary.teacherCount),
+                icon: "person.2",
+                accent: palette.ink,
+                tintSoft: palette.surfaceSoft,
+                action: { model.selectedRoute = .teachers }
+            ),
+        ]
+
+        let columns = isCompactWidth
+            ? [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+            : [
+                GridItem(.flexible(), spacing: 10),
+                GridItem(.flexible(), spacing: 10),
+                GridItem(.flexible(), spacing: 10),
+                GridItem(.flexible(), spacing: 10),
+            ]
+
+        return LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(tiles) { tile in
+                CatalogueStatButton(tile: tile)
             }
+        }
+    }
 
-            HStack(spacing: 14) {
-                if let teacherId = talk.teacherId {
-                    TeacherAvatarView(
-                        teacherId: teacherId,
-                        teacherName: talk.teacherName,
-                        size: 52,
-                        isFeatured: FeaturedTeachers.isFeatured(teacherId)
-                    )
-                }
+    // MARK: - Continue Listening Hero
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(talk.displayTitle)
-                        .font(.headline)
-                        .foregroundStyle(palette.ink)
-                        .lineSpacing(3)
-                        .lineLimit(2)
-                    Text(talk.teacherName)
-                        .font(.subheadline)
-                        .foregroundStyle(palette.inkMuted)
-                }
+    private func continueListeningCard(talk: Talk, palette: BaganTheme.Palette) -> some View {
+        let isCurrent = model.playback.currentTalk?.id == talk.id
+        let isPlayingThis = isCurrent && model.playback.isPlaying
+        let savedResume = model.userState.resumes[talk.id]
 
-                Spacer(minLength: 8)
-
-                Button {
-                    if model.playback.currentTalk?.id == talk.id {
-                        model.playback.togglePlayPause()
-                    } else {
-                        model.play(talk: talk)
-                    }
-                } label: {
-                    Label(isPlayingThis ? "Pause" : "Resume", systemImage: isPlayingThis ? "pause.fill" : "play.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(palette.lacquer)
+        let elapsed: Double = isCurrent ? model.playback.currentTime : (savedResume?.position ?? 0)
+        let total: Double = {
+            if isCurrent && model.playback.duration > 0 {
+                return model.playback.duration
             }
+            return savedResume?.duration ?? 0
+        }()
+        let progress = total > 0 ? min(max(elapsed / total, 0), 1) : 0
+        let remaining = max(0, total - elapsed)
 
-            if let resume, resume.duration > 0 {
-                VStack(alignment: .leading, spacing: 4) {
-                    ProgressView(value: resume.progress)
-                        .tint(palette.lacquer)
+        return VStack(alignment: .leading, spacing: 14) {
+            continueListeningStatusRow(
+                talk: talk,
+                isPlayingThis: isPlayingThis,
+                remaining: remaining,
+                total: total,
+                palette: palette
+            )
+            continueListeningBodyRow(talk: talk, isPlayingThis: isPlayingThis, palette: palette)
+            if total > 0 {
+                VStack(spacing: 5) {
+                    BaganProgressTrack(progress: progress, height: 4)
                     HStack {
-                        Text(DhammaFormatting.formatDuration(resume.position))
+                        Text(DhammaFormatting.formatDuration(elapsed))
                         Spacer()
-                        Text(DhammaFormatting.formatDuration(resume.duration))
+                        Text(DhammaFormatting.formatDuration(total))
                     }
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(palette.inkSubtle)
@@ -119,90 +187,147 @@ struct HomeView: View {
         .background(palette.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(palette.rule, lineWidth: 1)
+                .strokeBorder(isPlayingThis ? palette.lacquer.opacity(0.4) : palette.rule, lineWidth: 1)
         )
-    }
-
-    private struct StatMetric: Identifiable {
-        let id: String
-        let value: String
-        let accent: Color
-    }
-
-    private func statsStrip(palette: BaganTheme.Palette) -> some View {
-        let items: [StatMetric] = [
-            StatMetric(id: "Audio Talks", value: DhammaFormatting.formatNumber(model.summary.audioCount), accent: palette.gold),
-            StatMetric(id: "Videos", value: DhammaFormatting.formatNumber(model.summary.videoCount), accent: palette.lacquer),
-            StatMetric(id: "eBooks", value: DhammaFormatting.formatNumber(model.summary.ebookCount), accent: palette.sage),
-            StatMetric(id: "Teachers", value: DhammaFormatting.formatNumber(model.summary.teacherCount), accent: palette.ink),
-        ]
-
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 10)], spacing: 10) {
-            ForEach(items) { item in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.value)
-                        .font(.title3.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(item.accent)
-                    Text(item.id)
-                        .font(.caption)
-                        .foregroundStyle(palette.inkMuted)
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onTapGesture {
+            #if os(iOS)
+            if isCurrent {
+                if talk.isVideo {
+                    model.isVideoPresented = true
+                } else {
+                    model.isNowPlayingPresented = true
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(palette.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(palette.rule, lineWidth: 1)
+            } else {
+                model.play(talk: talk)
+            }
+            #else
+            model.toggleOrPlay(talk: talk)
+            #endif
+        }
+    }
+
+    private func continueListeningStatusRow(
+        talk: Talk,
+        isPlayingThis: Bool,
+        remaining: Double,
+        total: Double,
+        palette: BaganTheme.Palette
+    ) -> some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(isPlayingThis ? palette.lacquer : palette.gold)
+                    .frame(width: 7, height: 7)
+                Text(isPlayingThis ? "Now Playing" : "Continue Listening")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(isPlayingThis ? palette.lacquer : palette.inkMuted)
+            }
+            if remaining > 5 && total > 0 {
+                Text("·").foregroundStyle(palette.inkSubtle)
+                Text("\(DhammaFormatting.formatDuration(remaining)) left")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(palette.inkMuted)
+            }
+            Spacer()
+            FormatBadgeView(talk: talk)
+        }
+    }
+
+    private func continueListeningBodyRow(
+        talk: Talk,
+        isPlayingThis: Bool,
+        palette: BaganTheme.Palette
+    ) -> some View {
+        let isFav = model.isFavorite(talk.id)
+        return HStack(alignment: .center, spacing: 14) {
+            if let teacherId = talk.teacherId {
+                TeacherAvatarView(
+                    teacherId: teacherId,
+                    teacherName: talk.teacherName,
+                    size: isCompactWidth ? 48 : 56,
+                    isFeatured: FeaturedTeachers.isFeatured(teacherId)
                 )
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(talk.displayTitle)
+                    .font(.system(size: isCompactWidth ? 15 : 16, weight: .semibold))
+                    .foregroundStyle(palette.ink)
+                    .lineSpacing(4)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(talk.teacherName)
+                    .font(.subheadline)
+                    .foregroundStyle(palette.inkMuted)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 8) {
+                if !isCompactWidth {
+                    Button {
+                        model.toggleFavorite(talkId: talk.id)
+                    } label: {
+                        Image(systemName: isFav ? "heart.fill" : "heart")
+                            .font(.system(size: 15))
+                            .foregroundStyle(isFav ? palette.lacquer : palette.inkMuted)
+                            .frame(width: 36, height: 36)
+                            .background(palette.surfaceSoft, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(isFav ? "Remove from Favorites" : "Save to Favorites")
+                }
+
+                Button {
+                    model.toggleOrPlay(talk: talk)
+                } label: {
+                    Label(isPlayingThis ? "Pause" : "Resume", systemImage: isPlayingThis ? "pause.fill" : "play.fill")
+                }
+                .buttonStyle(BaganPrimaryButtonStyle(compact: isCompactWidth))
             }
         }
     }
 
+    // MARK: - Featured Teachers
+
     private func featuredTeachersSection(palette: BaganTheme.Palette) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            BaganSectionHeading(title: "Featured Teachers", subtitle: "Trusted voices in the catalogue")
+            BaganSectionHeading(
+                title: "Featured Teachers",
+                subtitle: "Trusted voices in the catalogue",
+                actionTitle: "See All"
+            ) {
+                model.selectedRoute = .teachers
+            }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(model.featuredTeachers) { teacher in
-                        Button {
-                            onSelectTeacher(teacher)
-                        } label: {
-                            VStack(spacing: 8) {
-                                TeacherAvatarView(
-                                    teacherId: teacher.id,
-                                    teacherName: teacher.name,
-                                    size: 56,
-                                    isFeatured: true
-                                )
-                                Text(teacher.name)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(palette.ink)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.center)
-                                    .frame(height: 32, alignment: .top)
-                                Text("\(DhammaFormatting.formatNumber(teacher.talkCount)) talks")
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(palette.inkSubtle)
-                            }
-                            .frame(width: 124)
-                            .padding(12)
-                            .background(palette.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(palette.rule, lineWidth: 1)
-                            )
-                        }
-                        .buttonStyle(.plain)
+                        FeaturedTeacherCard(
+                            teacher: teacher,
+                            cardWidth: isCompactWidth ? 162 : 172,
+                            onSelect: { onSelectTeacher(teacher) }
+                        )
                     }
                 }
+                .padding(.vertical, 2)
             }
         }
     }
 
+    // MARK: - Recent Listening
+
     private func recentListeningSection(palette: BaganTheme.Palette) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            BaganSectionHeading(title: "Recent Listening", subtitle: "Synced privately across your Apple devices")
+            BaganSectionHeading(
+                title: "Recent Listening",
+                subtitle: "Synced privately across your Apple devices",
+                actionTitle: model.recentTalks.count > 6 ? "View All" : nil
+            ) {
+                model.openLibrary(segment: .history)
+            }
 
             if model.recentTalks.isEmpty {
                 BaganEmptyCard(
@@ -211,15 +336,151 @@ struct HomeView: View {
                     message: "Explore over 47,000 audio talks, videos, and manuscripts to start listening.",
                     actionTitle: "Browse Explore"
                 ) {
-                    model.selectedRoute = .explore
+                    model.openExplore(kind: .all)
                 }
             } else {
                 LazyVStack(spacing: 8) {
-                    ForEach(model.recentTalks.prefix(8)) { talk in
+                    ForEach(model.recentTalks.prefix(6)) { talk in
                         TalkRowView(talk: talk, model: model)
                     }
                 }
             }
         }
+    }
+
+    // MARK: - Favorites Preview
+
+    private func favoritesPreviewSection(palette: BaganTheme.Palette) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            BaganSectionHeading(
+                title: "Favorites",
+                subtitle: "\(model.favoriteTalks.count) saved talks",
+                actionTitle: "View All"
+            ) {
+                model.openLibrary(segment: .favorites)
+            }
+
+            LazyVStack(spacing: 8) {
+                ForEach(model.favoriteTalks.prefix(4)) { talk in
+                    TalkRowView(talk: talk, model: model)
+                }
+            }
+        }
+    }
+
+    // MARK: - Subviews
+
+    private struct CatalogueStatButton: View {
+        let tile: CatalogueTile
+        @State private var isHovered = false
+        @Environment(\.colorScheme) private var colorScheme
+
+        var body: some View {
+            let palette = BaganTheme.palette(for: colorScheme)
+            Button(action: tile.action) {
+                HStack(spacing: 10) {
+                    Image(systemName: tile.icon)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(tile.accent)
+                        .frame(width: 30, height: 30)
+                        .background(tile.tintSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(tile.count)
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(palette.ink)
+                            .lineLimit(1)
+                        Text(tile.label)
+                            .font(.caption2)
+                            .foregroundStyle(palette.inkMuted)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 2)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(isHovered ? tile.accent : palette.inkSubtle.opacity(0.65))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    isHovered ? palette.surfaceSoft : palette.surface,
+                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(isHovered ? tile.accent.opacity(0.45) : palette.rule, lineWidth: 1)
+                )
+            }
+            .buttonStyle(.plain)
+            #if os(macOS)
+            .onHover { hovering in
+                withAnimation(.easeOut(duration: 0.12)) {
+                    isHovered = hovering
+                }
+            }
+            #endif
+        }
+    }
+}
+
+private struct FeaturedTeacherCard: View {
+    let teacher: Teacher
+    let cardWidth: CGFloat
+    let onSelect: () -> Void
+
+    @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = BaganTheme.palette(for: colorScheme)
+
+        Button(action: onSelect) {
+            VStack(spacing: 8) {
+                TeacherAvatarView(
+                    teacherId: teacher.id,
+                    teacherName: teacher.name,
+                    size: 56,
+                    isFeatured: true
+                )
+
+                Text(teacher.name)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(palette.ink)
+                    .lineSpacing(3)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.88)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 38, alignment: .top)
+
+                Text("\(DhammaFormatting.formatNumber(teacher.talkCount)) talks")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(palette.inkSubtle)
+            }
+            .frame(width: cardWidth)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 12)
+            .background(
+                isHovered ? palette.surfaceSoft : palette.surface,
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(
+                        isHovered ? palette.gold.opacity(0.65) : palette.rule,
+                        lineWidth: 1
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.14)) {
+                isHovered = hovering
+            }
+        }
+        #endif
     }
 }

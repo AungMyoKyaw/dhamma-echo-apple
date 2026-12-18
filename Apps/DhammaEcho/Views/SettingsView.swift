@@ -1,17 +1,14 @@
 import DhammaCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Bindable var model: AppModel
-    @State private var isImportingLegacyDB = false
 
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let palette = BaganTheme.palette(for: colorScheme)
         let settings = model.userState.settings
-        let downloadedBytes = model.downloadManager.totalDownloadedBytes(records: model.userState.downloads)
 
         Form {
             Section("Appearance") {
@@ -78,8 +75,13 @@ struct SettingsView: View {
                 HStack {
                     Text("Sync Status")
                     Spacer()
-                    Text(model.syncManager.status.label)
-                        .foregroundStyle(palette.inkMuted)
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(settings.iCloudSyncEnabled ? palette.sage : palette.inkSubtle)
+                            .frame(width: 7, height: 7)
+                        Text(model.syncManager.status.label)
+                            .foregroundStyle(palette.inkMuted)
+                    }
                 }
 
                 if settings.iCloudSyncEnabled {
@@ -91,20 +93,6 @@ struct SettingsView: View {
                 Text("iCloud & Devices")
             } footer: {
                 Text("Uses your private Apple iCloud database only. No account registration, servers, ads, or telemetry.")
-            }
-
-            Section("Storage & Migration") {
-                HStack {
-                    Text("Offline Downloads")
-                    Spacer()
-                    Text("\(model.downloadedTalks.count) files · \(DhammaFormatting.formatBytes(downloadedBytes))")
-                        .foregroundStyle(palette.inkMuted)
-                        .monospacedDigit()
-                }
-
-                Button("Import from Legacy Dhamma Echo (state.sqlite)…", systemImage: "square.and.arrow.down") {
-                    isImportingLegacyDB = true
-                }
             }
 
             Section("Privacy & Data Attribution") {
@@ -132,19 +120,11 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        #if os(macOS)
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
+        #endif
         .background(palette.paper)
         .navigationTitle("Settings")
-        .fileImporter(
-            isPresented: $isImportingLegacyDB,
-            allowedContentTypes: [
-                UTType(filenameExtension: "sqlite") ?? .data,
-                UTType(filenameExtension: "db") ?? .data,
-                .data,
-            ]
-        ) { result in
-            if case let .success(url) = result {
-                Task { await model.importLegacyDatabase(from: url) }
-            }
-        }
     }
 }

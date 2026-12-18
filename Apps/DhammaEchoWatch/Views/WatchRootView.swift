@@ -10,6 +10,28 @@ struct WatchRootView: View {
     private let sage = Color(red: 0.53, green: 0.70, blue: 0.58)
 
     var body: some View {
+        Group {
+            #if DEBUG
+            if WatchScenarioRunner.isWidgetsShowcase {
+                WatchWidgetsShowcaseView()
+            } else {
+                pagerTabs
+            }
+            #else
+            pagerTabs
+            #endif
+        }
+        .tint(lacquer)
+        #if DEBUG
+        .onAppear {
+            if WatchScenarioRunner.currentScenarioID != nil {
+                selectedTab = WatchScenarioRunner.applyIfNeeded(to: model)
+            }
+        }
+        #endif
+    }
+
+    private var pagerTabs: some View {
         TabView(selection: $selectedTab) {
             nowPlayingTab
                 .tag(0)
@@ -19,7 +41,6 @@ struct WatchRootView: View {
                 .tag(2)
         }
         .tabViewStyle(.verticalPage)
-        .tint(lacquer)
     }
 
     // MARK: - Page 1: Now Playing

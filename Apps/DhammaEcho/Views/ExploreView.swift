@@ -13,13 +13,28 @@ struct ExploreView: View {
     @State private var errorMessage: String?
 
     @Environment(\.colorScheme) private var colorScheme
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    private var isCompactWidth: Bool {
+        #if os(iOS)
+        return horizontalSizeClass == .compact
+        #else
+        return false
+        #endif
+    }
+
+    private var hasActiveFilters: Bool {
+        selectedKind != .all || selectedLanguage != nil || selectedCategoryId != nil || playableOnly || !searchText.isEmpty
+    }
 
     var body: some View {
         let palette = BaganTheme.palette(for: colorScheme)
 
         VStack(spacing: 0) {
             filterBar(palette: palette)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, isCompactWidth ? 16 : 20)
                 .padding(.vertical, 10)
                 .background(palette.paper)
 
@@ -51,21 +66,17 @@ struct ExploreView: View {
                             resetFilters()
                         }
                     } else {
-                        HStack {
-                            Text("\(DhammaFormatting.formatNumber(page.total)) results")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(palette.inkMuted)
-                            Spacer()
-                            if page.items.count < page.total {
-                                Text("Showing \(DhammaFormatting.formatNumber(page.items.count))")
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(palette.inkSubtle)
-                            }
-                        }
-                        .padding(.bottom, 4)
+                        resultsSummaryHeader(palette: palette)
 
                         ForEach(page.items) { talk in
                             TalkRowView(talk: talk, model: model)
+                                .onAppear {
+                                    if talk.id == page.items.last?.id,
+                                       page.items.count < page.total,
+                                       !isLoading {
+                                        Task { await loadPage(reset: false) }
+                                    }
+                                }
                         }
 
                         if page.items.count < page.total {
@@ -73,28 +84,34 @@ struct ExploreView: View {
                                 Task { await loadPage(reset: false) }
                             } label: {
                                 if isLoading {
-                                    ProgressView()
-                                        .controlSize(.small)
+                                    ProgressView().controlSize(.small)
                                 } else {
                                     Text("Load More")
-                                        .font(.subheadline.weight(.medium))
                                 }
                             }
-                            .buttonStyle(.bordered)
-                            .tint(palette.lacquer)
+                            .buttonStyle(BaganSecondaryButtonStyle())
                             .padding(.vertical, 12)
                         }
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, isCompactWidth ? 16 : 20)
                 .padding(.vertical, 14)
-                .frame(maxWidth: 1200)
+                .frame(maxWidth: 1160)
                 .frame(maxWidth: .infinity)
             }
             .background(palette.paper)
         }
         .navigationTitle("Explore")
         .searchable(text: $searchText, prompt: "Search talks, Myanmar titles, or teachers")
+        .onAppear {
+            consumePendingKind()
+            #if DEBUG
+            if !model.scenarioExploreSearch.isEmpty { searchText = model.scenarioExploreSearch }
+            if let lang = model.scenarioExploreLanguage { selectedLanguage = lang }
+            if model.scenarioExplorePlayableOnly { playableOnly = true }
+            #endif
+        }
+        .onChange(of: model.pendingExploreKind) { _, _ in consumePendingKind() }
         .task(id: querySignature) {
             try? await Task.sleep(for: .milliseconds(160))
             guard !Task.isCancelled else { return }
@@ -102,54 +119,150 @@ struct ExploreView: View {
         }
     }
 
+    private func consumePendingKind() {
+        if let pending = model.pendingExploreKind {
+            selectedKind = pending
+            model.pendingExploreKind = nil
+        }
+    }
+
     private var querySignature: String {
         "\(searchText)|\(selectedKind.rawValue)|\(selectedLanguage ?? "")|\(selectedCategoryId ?? -1)|\(playableOnly)"
     }
 
+    private func resultsSummaryHeader(palette: BaganTheme.Palette) -> some View {
+        HStack {
+            Text("\(DhammaFormatting.formatNumber(page.total)) results")
+                .font(.caption.weight(.medium).monospacedDigit())
+                .foregroundStyle(palette.inkMuted)
+            Spacer()
+            if page.items.count < page.total {
+                Text("Showing \(DhammaFormatting.formatNumber(page.items.count))")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(palette.inkSubtle)
+            }
+        }
+        .padding(.bottom, 4)
+    }
+
+    @ViewBuilder
     private func filterBar(palette: BaganTheme.Palette) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+        if isCompactWidth {
+            VStack(spacing: 8) {
                 Picker("Format", selection: $selectedKind) {
                     ForEach(MediaKind.allCases) { kind in
                         Text(kind.label).tag(kind)
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 320)
 
-                Menu {
-                    Button("All Languages") { selectedLanguage = nil }
-                    Button("Myanmar") { selectedLanguage = "myanmar" }
-                    Button("English") { selectedLanguage = "english" }
-                } label: {
-                    Label(languageLabel, systemImage: "globe")
-                        .font(.caption.weight(.medium))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    secondaryFilterChips(palette: palette)
                 }
-                .buttonStyle(.bordered)
-                .tint(selectedLanguage != nil ? palette.lacquer : palette.inkMuted)
-
-                if !model.categories.isEmpty {
-                    Menu {
-                        Button("All Categories") { selectedCategoryId = nil }
-                        ForEach(model.categories) { cat in
-                            Button("\(cat.name) (\(DhammaFormatting.formatNumber(cat.count)))") {
-                                selectedCategoryId = cat.id
-                            }
+            }
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    Picker("Format", selection: $selectedKind) {
+                        ForEach(MediaKind.allCases) { kind in
+                            Text(kind.label).tag(kind)
                         }
-                    } label: {
-                        Label(categoryLabel, systemImage: "line.3.horizontal.decrease.circle")
-                            .font(.caption.weight(.medium))
                     }
-                    .buttonStyle(.bordered)
-                    .tint(selectedCategoryId != nil ? palette.lacquer : palette.inkMuted)
-                }
+                    .pickerStyle(.segmented)
+                    .frame(width: 290)
 
-                Toggle("Playable Only", isOn: $playableOnly)
-                    .toggleStyle(.button)
-                    .font(.caption.weight(.medium))
-                    .tint(palette.sage)
+                    secondaryFilterChips(palette: palette)
+                }
+                .frame(maxWidth: 1160, alignment: .leading)
             }
         }
+    }
+
+    private func secondaryFilterChips(palette: BaganTheme.Palette) -> some View {
+        HStack(spacing: 8) {
+            Menu {
+                Button("All Languages") { selectedLanguage = nil }
+                Button("Myanmar") { selectedLanguage = "myanmar" }
+                Button("English") { selectedLanguage = "english" }
+            } label: {
+                filterChipLabel(
+                    title: languageLabel,
+                    systemImage: "globe",
+                    isActive: selectedLanguage != nil,
+                    palette: palette
+                )
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+
+            if !model.categories.isEmpty {
+                Menu {
+                    Button("All Categories") { selectedCategoryId = nil }
+                    ForEach(model.categories) { cat in
+                        Button("\(cat.name) (\(DhammaFormatting.formatNumber(cat.count)))") {
+                            selectedCategoryId = cat.id
+                        }
+                    }
+                } label: {
+                    filterChipLabel(
+                        title: categoryLabel,
+                        systemImage: "line.3.horizontal.decrease.circle",
+                        isActive: selectedCategoryId != nil,
+                        palette: palette
+                    )
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+
+            Button {
+                playableOnly.toggle()
+            } label: {
+                filterChipLabel(
+                    title: "Playable Only",
+                    systemImage: playableOnly ? "checkmark.circle.fill" : "play.circle",
+                    isActive: playableOnly,
+                    activeTint: palette.sage,
+                    activeSoft: palette.sageSoft,
+                    palette: palette
+                )
+            }
+            .buttonStyle(.plain)
+
+            if hasActiveFilters {
+                Button("Reset") { resetFilters() }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.lacquer)
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 6)
+            }
+        }
+    }
+
+    private func filterChipLabel(
+        title: String,
+        systemImage: String,
+        isActive: Bool,
+        activeTint: Color? = nil,
+        activeSoft: Color? = nil,
+        palette: BaganTheme.Palette
+    ) -> some View {
+        let fg = isActive ? (activeTint ?? palette.lacquer) : palette.inkMuted
+        let bg = isActive ? (activeSoft ?? palette.lacquerSoft) : palette.surface
+        return HStack(spacing: 5) {
+            Image(systemName: systemImage)
+                .font(.caption2.weight(.semibold))
+            Text(title)
+                .font(.caption.weight(.medium))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .foregroundStyle(fg)
+        .background(bg, in: Capsule())
+        .overlay(
+            Capsule().strokeBorder(isActive ? fg.opacity(0.4) : palette.rule, lineWidth: 1)
+        )
     }
 
     private var languageLabel: String {

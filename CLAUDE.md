@@ -7,7 +7,6 @@ Native Swift 6 / SwiftUI universal application for **macOS 26+**, **iOS / iPadOS
 - `Packages/DhammaCore` — Pure Swift 6 SPM core library (zero UI, tested via `swift test`):
   - `CatalogueStore` — Strictly read-only GRDB SQLite reader for `Resources/dhamma.db` (`PRAGMA query_only = true`, parameterized SQL only).
   - `UserStateStore` — WAL SQLite `state.sqlite` for favorites, history, resume positions, queue, settings, local-only downloads, and `CKSyncEngine` change tracking.
-  - `LegacyStateImporter` — Strictly read-only temporary snapshot importer for Rust/GPUI `state.sqlite` and legacy Tauri `user.db`.
   - `CloudKitSyncManager` — Private CloudKit sync (`iCloud.com.aungmyokyaw.dhammaecho`, zone `DhammaUserState`) via `CKSyncEngine`, opt-outable in Settings.
   - `DownloadManager` — Host-allowlisted HTTPS downloader (`dhammadownload.com`, `www.dhammadownload.com`, `www.abhidhammafoundation.org`) with atomic `.part` staging.
   - `PlaybackController` — Unified `AVPlayer` engine with `AVAudioSession`, `MPNowPlayingInfoCenter`, `MPRemoteCommandCenter`, `www.` fallback retry, queue progression, sleep timer, and Watch widget snapshots.

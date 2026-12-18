@@ -210,6 +210,32 @@ public final class PlaybackController {
         errorMessage = nil
     }
 
+    #if DEBUG
+    public func configureScenarioPreview(
+        talk: Talk?,
+        isPlaying: Bool,
+        currentTime: Double = 0,
+        duration: Double = 0,
+        rate: Float = 1.0,
+        repeatMode: RepeatMode = .off,
+        sleepOption: SleepTimerOption = .off,
+        sleepRemaining: TimeInterval? = nil,
+        errorMessage: String? = nil
+    ) {
+        avPlayer.pause()
+        self.currentTalk = talk
+        self.isPlaying = isPlaying
+        self.isBuffering = false
+        self.currentTime = currentTime
+        self.duration = duration
+        self.playbackRate = rate
+        self.repeatMode = repeatMode
+        self.sleepTimerOption = sleepOption
+        self.sleepTimerRemaining = sleepRemaining
+        self.errorMessage = errorMessage
+    }
+    #endif
+
     // MARK: - Sleep Timer
 
     public func setSleepTimer(_ option: SleepTimerOption) {

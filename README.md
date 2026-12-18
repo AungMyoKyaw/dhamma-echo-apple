@@ -9,7 +9,6 @@
 - **Native Apple Media**: Background audio, Lock Screen & Control Center Now Playing, AirPods & Bluetooth remote commands, AirPlay, MP4 video (`AVKit` + Picture-in-Picture), native `PDFKit` eBook reader, playback speed (`0.75×`–`2×`), and Sleep Timer.
 - **Private iCloud Sync**: Optional, zero-account `CKSyncEngine` sync using your private Apple iCloud database for favorites, history, resume positions, queue, and settings.
 - **Apple Watch Companion & Offline Audio**: Lightweight Watch app (no 27 MB DB bundled) with iPhone-synced Resume/Favorites/Queue, offline MP3 transfer via `WatchConnectivity`, direct Wi-Fi/LTE streaming, iPhone remote control, and Smart Stack resume widget.
-- **Legacy Migration**: Sandboxed macOS read-only snapshot importer for migrating existing Rust/GPUI `state.sqlite` data.
 
 ## Requirements
 

@@ -1,15 +1,6 @@
 import DhammaCore
 import SwiftUI
 
-enum LibrarySegment: String, CaseIterable, Identifiable {
-    case favorites = "Favorites"
-    case history = "History"
-    case downloads = "Downloads"
-    case queue = "Queue"
-
-    var id: String { rawValue }
-}
-
 struct LibraryView: View {
     @Bindable var model: AppModel
     @State private var segment: LibrarySegment = .favorites
@@ -24,12 +15,14 @@ struct LibraryView: View {
         VStack(spacing: 0) {
             Picker("Library Section", selection: $segment) {
                 ForEach(LibrarySegment.allCases) { item in
-                    Text(segmentLabel(item)).tag(item)
+                    Text(shortSegmentLabel(item)).tag(item)
                 }
             }
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
             .background(palette.paper)
 
             Divider().overlay(palette.rule)
@@ -38,7 +31,7 @@ struct LibraryView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     switch segment {
                     case .favorites:
-                        favoritesContent
+                        favoritesContent(palette: palette)
                     case .history:
                         historyContent(palette: palette)
                     case .downloads:
@@ -48,20 +41,20 @@ struct LibraryView: View {
                     }
                 }
                 .padding(16)
-                .frame(maxWidth: 1200, alignment: .leading)
+                .frame(maxWidth: 1160, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
             .background(palette.paper)
         }
         .navigationTitle("Library")
+        .onAppear { consumePendingSegment() }
+        .onChange(of: model.pendingLibrarySegment) { _, _ in consumePendingSegment() }
         .confirmationDialog(
             "Clear Listening History?",
             isPresented: $showClearHistoryConfirm,
             titleVisibility: .visible
         ) {
-            Button("Clear History", role: .destructive) {
-                model.clearHistory()
-            }
+            Button("Clear History", role: .destructive) { model.clearHistory() }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This removes your recent listening log across synced devices.")
@@ -71,31 +64,52 @@ struct LibraryView: View {
             isPresented: $showClearQueueConfirm,
             titleVisibility: .visible
         ) {
-            Button("Clear Queue", role: .destructive) {
-                model.clearQueue()
-            }
+            Button("Clear Queue", role: .destructive) { model.clearQueue() }
             Button("Cancel", role: .cancel) {}
         }
     }
 
-    private func segmentLabel(_ item: LibrarySegment) -> String {
+    private func consumePendingSegment() {
+        if let pending = model.pendingLibrarySegment {
+            segment = pending
+            model.pendingLibrarySegment = nil
+        }
+    }
+
+    private func shortSegmentLabel(_ item: LibrarySegment) -> String {
         switch item {
-        case .favorites: "Favorites (\(model.favoriteTalks.count))"
-        case .history: "History (\(model.recentTalks.count))"
-        case .downloads: "Offline (\(model.downloadedTalks.count))"
-        case .queue: "Queue (\(model.queueTalks.count))"
+        case .favorites: "Favorites"
+        case .history: "History"
+        case .downloads: "Offline"
+        case .queue: "Queue"
         }
     }
 
     @ViewBuilder
-    private var favoritesContent: some View {
+    private func favoritesContent(palette: BaganTheme.Palette) -> some View {
         if model.favoriteTalks.isEmpty {
             BaganEmptyCard(
                 icon: "heart",
                 title: "No favorites yet",
-                message: "Tap the heart on any talk to keep it close across your Mac, iPhone, and Watch."
-            )
+                message: "Tap the heart on any talk to keep it close across your Mac, iPhone, and Watch.",
+                actionTitle: "Browse Explore"
+            ) {
+                model.openExplore(kind: .all)
+            }
         } else {
+            HStack {
+                Text("\(model.favoriteTalks.count) favorite talks")
+                    .font(.caption.weight(.medium).monospacedDigit())
+                    .foregroundStyle(palette.inkMuted)
+                Spacer()
+                Button {
+                    model.playCollection(model.favoriteTalks)
+                } label: {
+                    Label("Play All", systemImage: "play.fill")
+                }
+                .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+            }
+
             LazyVStack(spacing: 8) {
                 ForEach(model.favoriteTalks) { talk in
                     TalkRowView(talk: talk, model: model)
@@ -115,14 +129,15 @@ struct LibraryView: View {
         } else {
             HStack {
                 Text("\(model.recentTalks.count) recent talks")
-                    .font(.caption)
+                    .font(.caption.weight(.medium).monospacedDigit())
                     .foregroundStyle(palette.inkMuted)
                 Spacer()
                 Button("Clear History", role: .destructive) {
                     showClearHistoryConfirm = true
                 }
-                .font(.caption)
-                .buttonStyle(.borderless)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(palette.danger)
+                .buttonStyle(.plain)
             }
 
             LazyVStack(spacing: 8) {
@@ -149,7 +164,7 @@ struct LibraryView: View {
                     "\(model.downloadedTalks.count) files · \(DhammaFormatting.formatBytes(totalBytes)) on device",
                     systemImage: "internaldrive"
                 )
-                .font(.caption)
+                .font(.caption.weight(.medium).monospacedDigit())
                 .foregroundStyle(palette.sage)
                 Spacer()
             }
@@ -210,16 +225,24 @@ struct LibraryView: View {
                 message: "Add talks from Explore, Teachers, or Collections to build a quiet listening session."
             )
         } else {
-            HStack {
+            HStack(spacing: 12) {
                 Text("\(model.queueTalks.count) talks up next")
-                    .font(.caption)
+                    .font(.caption.weight(.medium).monospacedDigit())
                     .foregroundStyle(palette.inkMuted)
                 Spacer()
-                Button("Clear Queue", role: .destructive) {
+                Button {
+                    model.playCollection(model.queueTalks)
+                } label: {
+                    Label("Play Queue", systemImage: "play.fill")
+                }
+                .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+
+                Button("Clear", role: .destructive) {
                     showClearQueueConfirm = true
                 }
-                .font(.caption)
-                .buttonStyle(.borderless)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(palette.danger)
+                .buttonStyle(.plain)
             }
 
             LazyVStack(spacing: 8) {
@@ -230,10 +253,14 @@ struct LibraryView: View {
                             model.removeFromQueue(at: IndexSet(integer: index))
                         } label: {
                             Image(systemName: "xmark.circle")
+                                .font(.system(size: 16))
                                 .foregroundStyle(palette.inkSubtle)
+                                .frame(width: 34, height: 34)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .help("Remove from queue")
+                        .accessibilityLabel("Remove \(talk.displayTitle) from queue")
                     }
                 }
             }

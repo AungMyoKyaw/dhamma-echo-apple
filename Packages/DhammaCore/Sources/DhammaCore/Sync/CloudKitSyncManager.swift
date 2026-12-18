@@ -1,6 +1,9 @@
 import CloudKit
 import Foundation
 import Observation
+#if os(macOS)
+import Security
+#endif
 
 public enum CloudSyncStatus: Equatable, Sendable {
     case disabled
@@ -52,11 +55,42 @@ public final class CloudKitSyncManager {
         self.onRemoteStateChanged = handler
     }
 
+    #if DEBUG
+    public func configureScenarioPreview(status: CloudSyncStatus) {
+        self.syncEngine = nil
+        self.delegateBox = nil
+        self.status = status
+    }
+    #endif
+
+    private static func hasCloudKitContainerEntitlement() -> Bool {
+        #if targetEnvironment(simulator)
+        return Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") != nil
+        #elseif os(macOS)
+        guard let task = SecTaskCreateFromSelf(nil) else { return false }
+        let value = SecTaskCopyValueForEntitlement(
+            task,
+            "com.apple.developer.icloud-container-identifiers" as CFString,
+            nil
+        )
+        return (value as? [String])?.isEmpty == false
+        #else
+        return true
+        #endif
+    }
+
     public func configure(enabled: Bool) async {
         guard enabled else {
             syncEngine = nil
             delegateBox = nil
             status = .disabled
+            return
+        }
+
+        guard Self.hasCloudKitContainerEntitlement() else {
+            syncEngine = nil
+            delegateBox = nil
+            status = .accountUnavailable
             return
         }
 

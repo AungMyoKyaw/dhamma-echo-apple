@@ -178,7 +178,7 @@ struct QueueSheetView: View {
 
         NavigationStack {
             Group {
-                if model.queueTalks.isEmpty {
+                if model.queueTalks.isEmpty && model.playback.currentTalk == nil {
                     BaganEmptyCard(
                         icon: "list.bullet",
                         title: "Up Next is empty",
@@ -187,33 +187,93 @@ struct QueueSheetView: View {
                     .padding(20)
                 } else {
                     List {
-                        ForEach(model.queueTalks) { talk in
-                            Button {
-                                model.play(talk: talk)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(talk.displayTitle)
-                                        .font(.subheadline.weight(.medium))
-                                        .foregroundStyle(palette.ink)
-                                    Text(talk.teacherName)
-                                        .font(.caption)
-                                        .foregroundStyle(palette.inkMuted)
+                        if let current = model.playback.currentTalk {
+                            Section("Now Playing") {
+                                HStack(spacing: 10) {
+                                    if let teacherId = current.teacherId {
+                                        TeacherAvatarView(
+                                            teacherId: teacherId,
+                                            teacherName: current.teacherName,
+                                            size: 36,
+                                            isFeatured: FeaturedTeachers.isFeatured(teacherId)
+                                        )
+                                    }
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(current.displayTitle)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(palette.lacquer)
+                                            .lineLimit(2)
+                                        Text(current.teacherName)
+                                            .font(.caption)
+                                            .foregroundStyle(palette.inkMuted)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    Button {
+                                        model.playback.togglePlayPause()
+                                    } label: {
+                                        Image(systemName: model.playback.isPlaying ? "pause.fill" : "play.fill")
+                                            .foregroundStyle(palette.lacquer)
+                                            .frame(width: 32, height: 32)
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
-                            .buttonStyle(.plain)
                         }
-                        .onDelete { offsets in
-                            model.removeFromQueue(at: offsets)
-                        }
-                        .onMove { source, destination in
-                            model.moveQueue(from: source, to: destination)
+
+                        Section(model.queueTalks.isEmpty ? "Up Next" : "Up Next (\(model.queueTalks.count))") {
+                            if model.queueTalks.isEmpty {
+                                Text("No talks queued after the current talk.")
+                                    .font(.caption)
+                                    .foregroundStyle(palette.inkMuted)
+                            } else {
+                                ForEach(model.queueTalks) { talk in
+                                    Button {
+                                        model.play(talk: talk)
+                                    } label: {
+                                        HStack(spacing: 10) {
+                                            if let teacherId = talk.teacherId {
+                                                TeacherAvatarView(
+                                                    teacherId: teacherId,
+                                                    teacherName: talk.teacherName,
+                                                    size: 32,
+                                                    isFeatured: FeaturedTeachers.isFeatured(teacherId)
+                                                )
+                                            }
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(talk.displayTitle)
+                                                    .font(.subheadline.weight(.medium))
+                                                    .foregroundStyle(palette.ink)
+                                                    .lineLimit(2)
+                                                Text(talk.teacherName)
+                                                    .font(.caption)
+                                                    .foregroundStyle(palette.inkMuted)
+                                                    .lineLimit(1)
+                                            }
+                                            Spacer()
+                                            FormatBadgeView(talk: talk)
+                                        }
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .onDelete { offsets in
+                                    model.removeFromQueue(at: offsets)
+                                }
+                                .onMove { source, destination in
+                                    model.moveQueue(from: source, to: destination)
+                                }
+                            }
                         }
                     }
                     .scrollContentBackground(.hidden)
                 }
             }
             .background(palette.paper)
-            .navigationTitle("Up Next (\(model.queueTalks.count))")
+            .navigationTitle("Up Next")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
@@ -231,8 +291,10 @@ struct QueueSheetView: View {
                 Button("Cancel", role: .cancel) {}
             }
         }
-        #if os(macOS)
-        .frame(minWidth: 420, minHeight: 460)
+        #if os(iOS)
+        .presentationDragIndicator(.visible)
+        #elseif os(macOS)
+        .frame(minWidth: 440, minHeight: 480)
         #endif
     }
 }
@@ -247,92 +309,185 @@ struct QuickJumpView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
 
+    private var isQueryEmpty: Bool {
+        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         let palette = BaganTheme.palette(for: colorScheme)
 
         NavigationStack {
             List {
-                if !results.teachers.isEmpty {
-                    Section("Teachers") {
-                        ForEach(results.teachers) { teacher in
-                            Button {
-                                dismiss()
-                                onSelectTeacher(teacher)
-                            } label: {
-                                HStack(spacing: 10) {
-                                    TeacherAvatarView(
-                                        teacherId: teacher.id,
-                                        teacherName: teacher.name,
-                                        size: 28,
-                                        isFeatured: teacher.isFeatured
-                                    )
-                                    Text(teacher.name)
-                                    Spacer()
-                                    Text("\(teacher.talkCount)")
-                                        .font(.caption.monospacedDigit())
-                                        .foregroundStyle(palette.inkSubtle)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                if !results.collections.isEmpty {
-                    Section("Collections") {
-                        ForEach(results.collections) { col in
-                            Button {
-                                dismiss()
-                                onSelectCollection(col)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(col.name)
-                                    Text(col.teacherName)
-                                        .font(.caption)
-                                        .foregroundStyle(palette.inkMuted)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                if !results.talks.isEmpty {
-                    Section("Talks") {
-                        ForEach(results.talks) { talk in
-                            Button {
-                                dismiss()
-                                model.play(talk: talk)
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(talk.displayTitle).lineLimit(1)
-                                        Text(talk.teacherName)
-                                            .font(.caption)
-                                            .foregroundStyle(palette.inkMuted)
-                                    }
-                                    Spacer()
-                                    FormatBadgeView(talk: talk)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                if isQueryEmpty {
+                    defaultQuickJumpSections(palette: palette)
+                } else if results.teachers.isEmpty && results.collections.isEmpty && results.talks.isEmpty {
+                    Text("No teachers, collections, or talks matched \"\(query)\".")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.inkMuted)
+                } else {
+                    searchResultsSections(palette: palette)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.paper)
             .navigationTitle("Quick Jump")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .searchable(text: $query, prompt: "Jump to a teacher, collection, or talk")
+            .onAppear {
+                #if DEBUG
+                if !model.scenarioQuickJumpQuery.isEmpty { query = model.scenarioQuickJumpQuery }
+                #endif
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
                 }
             }
             .task(id: query) {
+                guard !isQueryEmpty else {
+                    results = .empty
+                    return
+                }
                 results = (try? await model.catalogue?.quickSearch(query, perGroup: 6)) ?? .empty
             }
         }
-        #if os(macOS)
-        .frame(minWidth: 520, minHeight: 460)
+        #if os(iOS)
+        .presentationDragIndicator(.visible)
+        #elseif os(macOS)
+        .frame(minWidth: 540, minHeight: 480)
         #endif
+    }
+
+    @ViewBuilder
+    private func defaultQuickJumpSections(palette: BaganTheme.Palette) -> some View {
+        if !model.recentTalks.isEmpty {
+            Section("Recent Listening") {
+                ForEach(model.recentTalks.prefix(4)) { talk in
+                    Button {
+                        dismiss()
+                        model.play(talk: talk)
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(talk.displayTitle).lineLimit(1)
+                                Text(talk.teacherName)
+                                    .font(.caption)
+                                    .foregroundStyle(palette.inkMuted)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            FormatBadgeView(talk: talk)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+
+        if !model.featuredTeachers.isEmpty {
+            Section("Featured Teachers") {
+                ForEach(model.featuredTeachers.prefix(6)) { teacher in
+                    Button {
+                        dismiss()
+                        onSelectTeacher(teacher)
+                    } label: {
+                        HStack(spacing: 10) {
+                            TeacherAvatarView(
+                                teacherId: teacher.id,
+                                teacherName: teacher.name,
+                                size: 30,
+                                isFeatured: true
+                            )
+                            Text(teacher.name).lineLimit(1)
+                            Spacer()
+                            Text("\(DhammaFormatting.formatNumber(teacher.talkCount))")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(palette.inkSubtle)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func searchResultsSections(palette: BaganTheme.Palette) -> some View {
+        if !results.teachers.isEmpty {
+            Section("Teachers") {
+                ForEach(results.teachers) { teacher in
+                    Button {
+                        dismiss()
+                        onSelectTeacher(teacher)
+                    } label: {
+                        HStack(spacing: 10) {
+                            TeacherAvatarView(
+                                teacherId: teacher.id,
+                                teacherName: teacher.name,
+                                size: 28,
+                                isFeatured: teacher.isFeatured
+                            )
+                            Text(teacher.name).lineLimit(1)
+                            Spacer()
+                            Text("\(DhammaFormatting.formatNumber(teacher.talkCount))")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(palette.inkSubtle)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+
+        if !results.collections.isEmpty {
+            Section("Collections") {
+                ForEach(results.collections) { col in
+                    Button {
+                        dismiss()
+                        onSelectCollection(col)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(col.name).lineLimit(2)
+                            Text(col.teacherName)
+                                .font(.caption)
+                                .foregroundStyle(palette.inkMuted)
+                                .lineLimit(1)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+
+        if !results.talks.isEmpty {
+            Section("Talks") {
+                ForEach(results.talks) { talk in
+                    Button {
+                        dismiss()
+                        model.play(talk: talk)
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(talk.displayTitle).lineLimit(1)
+                                Text(talk.teacherName)
+                                    .font(.caption)
+                                    .foregroundStyle(palette.inkMuted)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            FormatBadgeView(talk: talk)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 }

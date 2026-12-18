@@ -39,7 +39,7 @@ struct CollectionsView: View {
                     LazyVStack(spacing: 8) {
                         HStack {
                             Text("\(DhammaFormatting.formatNumber(page.total)) collections")
-                                .font(.caption.monospacedDigit())
+                                .font(.caption.weight(.medium).monospacedDigit())
                                 .foregroundStyle(palette.inkMuted)
                             Spacer()
                             if page.items.count < page.total {
@@ -51,7 +51,17 @@ struct CollectionsView: View {
                         .padding(.bottom, 4)
 
                         ForEach(page.items) { collection in
-                            collectionRow(collection, palette: palette)
+                            NavigationLink(value: collection) {
+                                CollectionRowCard(collection: collection)
+                            }
+                            .buttonStyle(.plain)
+                            .onAppear {
+                                if collection.id == page.items.last?.id,
+                                   page.items.count < page.total,
+                                   !isLoading {
+                                    Task { await loadCollections(reset: false) }
+                                }
+                            }
                         }
 
                         if page.items.count < page.total {
@@ -59,20 +69,17 @@ struct CollectionsView: View {
                                 Task { await loadCollections(reset: false) }
                             } label: {
                                 if isLoading {
-                                    ProgressView()
-                                        .controlSize(.small)
+                                    ProgressView().controlSize(.small)
                                 } else {
                                     Text("Load More")
-                                        .font(.subheadline.weight(.medium))
                                 }
                             }
-                            .buttonStyle(.bordered)
-                            .tint(palette.lacquer)
+                            .buttonStyle(BaganSecondaryButtonStyle())
                             .padding(.vertical, 12)
                         }
                     }
                     .padding(16)
-                    .frame(maxWidth: 1200)
+                    .frame(maxWidth: 1160)
                     .frame(maxWidth: .infinity)
                 }
             }
@@ -124,7 +131,7 @@ struct CollectionsView: View {
                             isSelected ? palette.lacquer : palette.surface,
                             in: Capsule()
                         )
-                        .foregroundStyle(isSelected ? Color.white : palette.inkMuted)
+                        .foregroundStyle(isSelected ? palette.onLacquer : palette.inkMuted)
                         .overlay(
                             Capsule()
                                 .strokeBorder(isSelected ? palette.lacquer : palette.rule, lineWidth: 1)
@@ -133,61 +140,8 @@ struct CollectionsView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .frame(maxWidth: 1200, alignment: .leading)
+            .frame(maxWidth: 1160, alignment: .leading)
         }
-    }
-
-    private func collectionRow(_ collection: CollectionSummary, palette: BaganTheme.Palette) -> some View {
-        NavigationLink(value: collection) {
-            HStack(spacing: 12) {
-                Image(systemName: "square.stack.fill")
-                    .font(.title3)
-                    .foregroundStyle(palette.gold)
-                    .frame(width: 36, height: 36)
-                    .background(palette.goldSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(collection.name)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(palette.ink)
-                        .lineSpacing(3)
-                        .multilineTextAlignment(.leading)
-                    HStack(spacing: 4) {
-                        if collection.isFeaturedTeacher {
-                            Image(systemName: "star.fill")
-                                .font(.caption2)
-                                .foregroundStyle(palette.gold)
-                        }
-                        Text(collection.teacherName)
-                            .font(.caption)
-                            .foregroundStyle(palette.inkMuted)
-                    }
-                }
-
-                Spacer()
-
-                Text("\(DhammaFormatting.formatNumber(collection.talkCount))")
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(palette.surfaceSoft, in: Capsule())
-                    .foregroundStyle(palette.inkMuted)
-
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(palette.inkSubtle)
-            }
-            .padding(12)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(
-                        collection.isFeaturedTeacher ? palette.gold.opacity(0.45) : palette.rule,
-                        lineWidth: 1
-                    )
-            )
-        }
-        .buttonStyle(.plain)
     }
 
     private func loadCollections(reset: Bool) async {
@@ -209,13 +163,93 @@ struct CollectionsView: View {
     }
 }
 
+private struct CollectionRowCard: View {
+    let collection: CollectionSummary
+    @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = BaganTheme.palette(for: colorScheme)
+
+        HStack(spacing: 12) {
+            Image(systemName: "square.stack.fill")
+                .font(.title3)
+                .foregroundStyle(palette.gold)
+                .frame(width: 38, height: 38)
+                .background(palette.goldSoft, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(collection.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.ink)
+                    .lineSpacing(3)
+                    .multilineTextAlignment(.leading)
+                HStack(spacing: 4) {
+                    if collection.isFeaturedTeacher {
+                        Image(systemName: "star.fill")
+                            .font(.caption2)
+                            .foregroundStyle(palette.gold)
+                    }
+                    Text(collection.teacherName)
+                        .font(.caption)
+                        .foregroundStyle(palette.inkMuted)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer()
+
+            Text("\(DhammaFormatting.formatNumber(collection.talkCount))")
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(palette.surfaceSoft, in: Capsule())
+                .foregroundStyle(palette.inkMuted)
+
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundStyle(isHovered ? palette.lacquer : palette.inkSubtle)
+        }
+        .padding(13)
+        .background(
+            isHovered ? palette.surfaceSoft : palette.surface,
+            in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(
+                    collection.isFeaturedTeacher ? palette.gold.opacity(isHovered ? 0.65 : 0.45) : palette.rule,
+                    lineWidth: 1
+                )
+        )
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.12)) {
+                isHovered = hovering
+            }
+        }
+        #endif
+    }
+}
+
 struct CollectionDetailView: View {
     let collectionId: Int64
     @Bindable var model: AppModel
     @State private var detail: CollectionDetail?
+    @State private var trackFilter = ""
     @State private var isLoading = true
 
     @Environment(\.colorScheme) private var colorScheme
+
+    private var filteredTracks: [Talk] {
+        guard let detail else { return [] }
+        let query = trackFilter.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return detail.tracks }
+        return detail.tracks.filter {
+            $0.displayTitle.localizedCaseInsensitiveContains(query)
+                || $0.title.localizedCaseInsensitiveContains(query)
+        }
+    }
 
     var body: some View {
         let palette = BaganTheme.palette(for: colorScheme)
@@ -226,15 +260,15 @@ struct CollectionDetailView: View {
                     .padding(.vertical, 48)
             } else if let detail {
                 VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         Text(detail.name)
-                            .font(BaganTheme.displayFont(size: 24))
+                            .font(BaganTheme.displayFont(size: 23))
                             .foregroundStyle(palette.ink)
                             .lineSpacing(3)
                         Text("\(detail.teacherName) · \(DhammaFormatting.formatNumber(detail.talkCount)) talks")
                             .font(.subheadline)
                             .foregroundStyle(palette.inkMuted)
-                        if let desc = detail.description {
+                        if let desc = detail.description, !desc.isEmpty {
                             Text(desc)
                                 .font(.caption)
                                 .foregroundStyle(palette.inkSubtle)
@@ -242,19 +276,21 @@ struct CollectionDetailView: View {
                         }
 
                         HStack(spacing: 10) {
-                            Button("Play All", systemImage: "play.fill") {
+                            Button {
                                 model.playCollection(detail.tracks)
+                            } label: {
+                                Label("Play All", systemImage: "play.fill")
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(palette.lacquer)
+                            .buttonStyle(BaganPrimaryButtonStyle(compact: true))
 
-                            Button("Add All to Queue", systemImage: "text.append") {
+                            Button {
                                 model.enqueueAll(detail.tracks)
+                            } label: {
+                                Label("Add All to Queue", systemImage: "text.append")
                             }
-                            .buttonStyle(.bordered)
-                            .tint(palette.ink)
+                            .buttonStyle(BaganSecondaryButtonStyle(compact: true))
                         }
-                        .padding(.top, 4)
+                        .padding(.top, 2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
@@ -264,14 +300,39 @@ struct CollectionDetailView: View {
                             .strokeBorder(palette.rule, lineWidth: 1)
                     )
 
+                    if detail.tracks.count > 12 {
+                        HStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.caption)
+                                .foregroundStyle(palette.inkSubtle)
+                            TextField("Filter talks in collection…", text: $trackFilter)
+                                .textFieldStyle(.plain)
+                                .font(.subheadline)
+                            if !trackFilter.isEmpty {
+                                Button { trackFilter = "" } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(palette.inkSubtle)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(palette.rule, lineWidth: 1)
+                        )
+                    }
+
                     LazyVStack(spacing: 8) {
-                        ForEach(Array(detail.tracks.enumerated()), id: \.element.id) { index, talk in
+                        ForEach(Array(filteredTracks.enumerated()), id: \.element.id) { index, talk in
                             TalkRowView(talk: talk, model: model, trackNumber: index + 1)
                         }
                     }
                 }
                 .padding(16)
-                .frame(maxWidth: 1200, alignment: .leading)
+                .frame(maxWidth: 1160, alignment: .leading)
                 .frame(maxWidth: .infinity)
             } else {
                 BaganEmptyCard(
@@ -284,6 +345,9 @@ struct CollectionDetailView: View {
         }
         .background(palette.paper)
         .navigationTitle(detail?.name ?? "Collection")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .task(id: collectionId) {
             isLoading = true
             detail = try? await model.catalogue?.collectionDetail(id: collectionId)
