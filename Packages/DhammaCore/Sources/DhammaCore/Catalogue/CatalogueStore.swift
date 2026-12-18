@@ -194,7 +194,21 @@ public final class CatalogueStore: Sendable {
         }
     }
 
-    public func collections(filter: String? = nil, limit: Int = 100, offset: Int = 0) async throws -> [CollectionSummary] {
+    public func collections(
+        filter: String? = nil,
+        sort: CollectionSortOrder = .featured,
+        limit: Int = 100,
+        offset: Int = 0
+    ) async throws -> [CollectionSummary] {
+        try await collectionsPage(filter: filter, sort: sort, limit: limit, offset: offset).items
+    }
+
+    public func collectionsPage(
+        filter: String? = nil,
+        sort: CollectionSortOrder = .featured,
+        limit: Int = 100,
+        offset: Int = 0
+    ) async throws -> CollectionPage {
         let query = filter.map(MyanmarText.normalize) ?? ""
         let clampedLimit = min(max(limit, 1), 500)
         let clampedOffset = max(offset, 0)
@@ -212,10 +226,7 @@ public final class CatalogueStore: Sendable {
                     LEFT JOIN media_collections mc ON mc.collection_id = c.id
                     GROUP BY c.id
                     HAVING talk_count > 0
-                    ORDER BY talk_count DESC, c.id ASC
-                    LIMIT ? OFFSET ?
-                    """,
-                    arguments: [clampedLimit, clampedOffset]
+                    """
                 )
             } else {
                 let pattern = "%\(query)%"
@@ -230,13 +241,52 @@ public final class CatalogueStore: Sendable {
                     WHERE LOWER(c.name) LIKE LOWER(?) OR LOWER(COALESCE(t.name, '')) LIKE LOWER(?)
                     GROUP BY c.id
                     HAVING talk_count > 0
-                    ORDER BY talk_count DESC, c.id ASC
-                    LIMIT ? OFFSET ?
                     """,
-                    arguments: [pattern, pattern, clampedLimit, clampedOffset]
+                    arguments: [pattern, pattern]
                 )
             }
-            return rows.map(Self.mapCollection)
+
+            var mapped = rows.map(Self.mapCollection)
+            mapped.sort { Self.compareCollections($0, $1, order: sort) }
+
+            let total = mapped.count
+            guard clampedOffset < total else {
+                return CollectionPage(items: [], total: total)
+            }
+            let end = min(clampedOffset + clampedLimit, total)
+            return CollectionPage(items: Array(mapped[clampedOffset..<end]), total: total)
+        }
+    }
+
+    private static func compareCollections(
+        _ lhs: CollectionSummary,
+        _ rhs: CollectionSummary,
+        order: CollectionSortOrder
+    ) -> Bool {
+        let leftRank = lhs.teacherId.map(FeaturedTeachers.rank) ?? Int.max
+        let rightRank = rhs.teacherId.map(FeaturedTeachers.rank) ?? Int.max
+
+        switch order {
+        case .featured:
+            if leftRank != rightRank { return leftRank < rightRank }
+            if lhs.talkCount != rhs.talkCount { return lhs.talkCount > rhs.talkCount }
+            if lhs.name != rhs.name { return MyanmarText.naturalSortAscending(lhs.name, rhs.name) }
+            return lhs.id < rhs.id
+        case .mostTalks:
+            if lhs.talkCount != rhs.talkCount { return lhs.talkCount > rhs.talkCount }
+            if leftRank != rightRank { return leftRank < rightRank }
+            if lhs.name != rhs.name { return MyanmarText.naturalSortAscending(lhs.name, rhs.name) }
+            return lhs.id < rhs.id
+        case .nameAscending:
+            if lhs.name != rhs.name { return MyanmarText.naturalSortAscending(lhs.name, rhs.name) }
+            if leftRank != rightRank { return leftRank < rightRank }
+            return lhs.id < rhs.id
+        case .teacherAscending:
+            if lhs.teacherName != rhs.teacherName {
+                return MyanmarText.naturalSortAscending(lhs.teacherName, rhs.teacherName)
+            }
+            if lhs.name != rhs.name { return MyanmarText.naturalSortAscending(lhs.name, rhs.name) }
+            return lhs.id < rhs.id
         }
     }
 

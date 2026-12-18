@@ -194,6 +194,24 @@ public struct TeacherDetail: Identifiable, Hashable, Sendable {
     }
 }
 
+public enum CollectionSortOrder: String, CaseIterable, Codable, Sendable, Identifiable {
+    case featured
+    case mostTalks
+    case nameAscending
+    case teacherAscending
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .featured: "Featured First"
+        case .mostTalks: "Most Talks"
+        case .nameAscending: "Title (A–Z)"
+        case .teacherAscending: "Teacher (A–Z)"
+        }
+    }
+}
+
 public struct CollectionSummary: Identifiable, Hashable, Codable, Sendable {
     public let id: Int64
     public let name: String
@@ -208,6 +226,22 @@ public struct CollectionSummary: Identifiable, Hashable, Codable, Sendable {
         self.teacherName = teacherName
         self.talkCount = talkCount
     }
+
+    public var isFeaturedTeacher: Bool {
+        teacherId.map(FeaturedTeachers.isFeatured) ?? false
+    }
+}
+
+public struct CollectionPage: Equatable, Sendable {
+    public let items: [CollectionSummary]
+    public let total: Int
+
+    public init(items: [CollectionSummary], total: Int) {
+        self.items = items
+        self.total = total
+    }
+
+    public static let empty = CollectionPage(items: [], total: 0)
 }
 
 public struct CollectionDetail: Identifiable, Hashable, Sendable {

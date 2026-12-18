@@ -74,6 +74,35 @@ struct DhammaCoreTests {
         let quick = try await store.quickSearch("", perGroup: 5)
         #expect(quick.teachers.count == 5)
         #expect(quick.collections.count == 5)
+        let quickAllFeatured = quick.collections.allSatisfy(\.isFeaturedTeacher)
+        #expect(quickAllFeatured)
+
+        let featuredPage = try await store.collectionsPage(sort: .featured, limit: 500, offset: 0)
+        #expect(featuredPage.total > 1_000)
+        let split = try #require(featuredPage.items.firstIndex { !$0.isFeaturedTeacher })
+        #expect(split > 100)
+        let prefixAllFeatured = featuredPage.items[..<split].allSatisfy(\.isFeaturedTeacher)
+        let suffixNoneFeatured = featuredPage.items[split...].allSatisfy { !$0.isFeaturedTeacher }
+        #expect(prefixAllFeatured)
+        #expect(suffixNoneFeatured)
+        let featuredRanks = featuredPage.items[..<split].map {
+            $0.teacherId.map(FeaturedTeachers.rank) ?? Int.max
+        }
+        #expect(featuredRanks == featuredRanks.sorted())
+
+        let byTalks = try await store.collections(sort: .mostTalks, limit: 50, offset: 0)
+        let talkCounts = byTalks.map(\.talkCount)
+        #expect(talkCounts == talkCounts.sorted(by: >))
+
+        let byName = try await store.collections(sort: .nameAscending, limit: 50, offset: 0)
+        for pair in zip(byName, byName.dropFirst()) where pair.0.name != pair.1.name {
+            #expect(MyanmarText.naturalSortAscending(pair.0.name, pair.1.name))
+        }
+
+        let byTeacher = try await store.collections(sort: .teacherAscending, limit: 50, offset: 0)
+        for pair in zip(byTeacher, byTeacher.dropFirst()) where pair.0.teacherName != pair.1.teacherName {
+            #expect(MyanmarText.naturalSortAscending(pair.0.teacherName, pair.1.teacherName))
+        }
     }
 
     @Test("UserStateStore persists favorites, resume conflict rules, queue, and CloudKit pending changes")

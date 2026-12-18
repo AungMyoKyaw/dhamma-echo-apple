@@ -8,6 +8,9 @@ options:
   createIntermediateGroups: true
   xcodeVersion: "27.0"
   defaultConfig: Debug
+  fileTypes:
+    icon:
+      file: true
 
 settings:
   base:
@@ -44,6 +47,9 @@ targets:
         buildPhase: resources
       - path: Resources/Teachers
         type: folder
+        buildPhase: resources
+      - path: Resources/AppIcon.icon
+        type: file
         buildPhase: resources
     dependencies:
       - package: DhammaCore
@@ -94,6 +100,9 @@ targets:
       - path: Apps/DhammaEchoWatch
         excludes:
           - "**/*.entitlements"
+      - path: Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
     dependencies:
       - package: DhammaCore
       - target: DhammaEchoWatchWidgets

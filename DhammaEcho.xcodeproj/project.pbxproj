@@ -11,6 +11,7 @@
 		1C518DDB0D1B6556F1C0E28C /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63C591B1EE6C4845CC5F2D40 /* AppModel.swift */; };
 		382525207C65B6B67F43AF78 /* TeachersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89215080598AA66DE742EB15 /* TeachersView.swift */; };
 		4844DCC24DCC67108382798F /* WatchAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13CF9AA94B7CAECDC4AFF889 /* WatchAppModel.swift */; };
+		4D3BD5E17D141B1C337D7E32 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = DE276EC27CFFE1F2EB891E18 /* AppIcon.icon */; };
 		5E9801622ECC8475798A553C /* WatchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB98DC9AE38ECEC80F57AE8D /* WatchRootView.swift */; };
 		6528461281A9FFCA71FCD431 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = 010FC42F79D289DB7D782A0B /* Fonts */; };
 		7750F7BBBEAF93088AC56B5B /* DhammaCore in Frameworks */ = {isa = PBXBuildFile; productRef = EDF4DC28FBF72E8485E8261B /* DhammaCore */; };
@@ -22,6 +23,7 @@
 		9399077E498D2C7D8E430438 /* CollectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 776C693480083109F7399B58 /* CollectionsView.swift */; };
 		9ADB3E640F55E0DFC6A2B3DE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ABD2763354E306469538B44 /* SettingsView.swift */; };
 		9E7CCEFB97FADE0848D865A0 /* DhammaEchoWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = DAF539564B99ACAA49B6150D /* DhammaEchoWatch.app */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A107BE9BC6F132E0CC55CDF1 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = DE276EC27CFFE1F2EB891E18 /* AppIcon.icon */; };
 		A2D5E3D9575E9789750123C2 /* DhammaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5D9921EB85520B844ECED725 /* DhammaCore */; };
 		AA10882E6341DAC7882D912A /* ModalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 877C70F898C7C93751C984A9 /* ModalViews.swift */; };
 		AB9E93A2F27BD07C6A2F390D /* DhammaEchoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1663FA88541919394277412 /* DhammaEchoApp.swift */; };
@@ -101,6 +103,7 @@
 		D64164F84459BE6AD07714E4 /* CommonComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommonComponents.swift; sourceTree = "<group>"; };
 		DAF539564B99ACAA49B6150D /* DhammaEchoWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DhammaEchoWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DDEBCF11686159052F87DE8F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		DE276EC27CFFE1F2EB891E18 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		E1663FA88541919394277412 /* DhammaEchoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DhammaEchoApp.swift; sourceTree = "<group>"; };
 		E1AC7468009EC2D3C487A6BD /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		E20E5823513BF2ACD18AAB09 /* DhammaEchoWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DhammaEchoWatchApp.swift; sourceTree = "<group>"; };
@@ -234,6 +237,7 @@
 		AD4C53271A6758DC2D59E0F0 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				DE276EC27CFFE1F2EB891E18 /* AppIcon.icon */,
 				090CEE4A68DD8EEE3B160A15 /* dhamma.db */,
 				010FC42F79D289DB7D782A0B /* Fonts */,
 				5D09FC73F89C819160635FF6 /* Teachers */,
@@ -395,6 +399,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A107BE9BC6F132E0CC55CDF1 /* AppIcon.icon in Resources */,
 				919F14120EA195AB9617080C /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -403,6 +408,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4D3BD5E17D141B1C337D7E32 /* AppIcon.icon in Resources */,
 				8E30A77372CCA8759C437A93 /* Assets.xcassets in Resources */,
 				6528461281A9FFCA71FCD431 /* Fonts in Resources */,
 				B1CA5EFE954431A122292F23 /* Localizable.xcstrings in Resources */,
