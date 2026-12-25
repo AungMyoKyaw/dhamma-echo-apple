@@ -66,7 +66,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         return template
     }
 
-    nonisolated private static func makeTalkItem(talk: Talk, delegate: CarPlaySceneDelegate) -> CPListItem {
+    private static func makeTalkItem(talk: Talk, delegate: CarPlaySceneDelegate) -> CPListItem {
         let item = CPListItem(text: talk.displayTitle, detailText: talk.teacherName)
         item.handler = { [weak delegate] _, completion in
             Task { @MainActor [weak delegate] in
@@ -79,7 +79,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         return item
     }
 
-    nonisolated private static func makeTeacherItem(teacher: Teacher, delegate: CarPlaySceneDelegate) -> CPListItem {
+    private static func makeTeacherItem(teacher: Teacher, delegate: CarPlaySceneDelegate) -> CPListItem {
         let item = CPListItem(text: teacher.name, detailText: "\(teacher.talkCount) talks")
         item.handler = { [weak delegate] _, completion in
             Task { @MainActor [weak delegate] in

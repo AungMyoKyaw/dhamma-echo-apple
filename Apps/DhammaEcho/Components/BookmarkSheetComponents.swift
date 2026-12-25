@@ -74,10 +74,15 @@ struct StudyBookmarksSection: View {
                             Button {
                                 model.deleteBookmark(id: bookmark.id)
                             } label: {
+                                #if os(iOS)
+                                let hit: CGFloat = 44
+                                #else
+                                let hit: CGFloat = 32
+                                #endif
                                 Image(systemName: "trash")
                                     .font(.caption)
                                     .foregroundStyle(palette.inkSubtle)
-                                    .frame(width: 32, height: 32)
+                                    .frame(minWidth: hit, minHeight: hit)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)

@@ -90,7 +90,11 @@ struct TeachersView: View {
     private func loadTeachers() async {
         guard let catalogue = model.catalogue else { return }
         isLoading = true
-        teachers = (try? await catalogue.teachers(filter: searchText.isEmpty ? nil : searchText)) ?? []
+        let playableOnly = !model.userState.settings.includeArchivalFormats
+        teachers = (try? await catalogue.teachers(
+            filter: searchText.isEmpty ? nil : searchText,
+            playableOnly: playableOnly
+        )) ?? []
         isLoading = false
     }
 }
@@ -167,19 +171,11 @@ struct TeacherDetailView: View {
     @Bindable var model: AppModel
     @State private var detail: TeacherDetail?
     @State private var talkFilter = ""
+    @State private var talksPage: SearchPage = .empty
+    @State private var isLoadingTalks = false
     @State private var isLoading = true
 
     @Environment(\.colorScheme) private var colorScheme
-
-    private var filteredTalks: [Talk] {
-        guard let detail else { return [] }
-        let query = talkFilter.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return detail.topTalks }
-        return detail.topTalks.filter {
-            $0.displayTitle.localizedCaseInsensitiveContains(query)
-                || $0.title.localizedCaseInsensitiveContains(query)
-        }
-    }
 
     var body: some View {
         let palette = BaganTheme.palette(for: colorScheme)
@@ -203,7 +199,7 @@ struct TeacherDetailView: View {
                         collectionsSection(detail: detail, palette: palette)
                     }
 
-                    if !detail.topTalks.isEmpty {
+                    if detail.talkCount > 0 || !talksPage.items.isEmpty {
                         talksSection(detail: detail, palette: palette)
                     }
                 }
@@ -226,9 +222,38 @@ struct TeacherDetailView: View {
         #endif
         .task(id: teacherId) {
             isLoading = true
-            detail = try? await model.catalogue?.teacherDetail(id: teacherId)
+            let playableOnly = !model.userState.settings.includeArchivalFormats
+            detail = try? await model.catalogue?.teacherDetail(id: teacherId, playableOnly: playableOnly)
+            await loadTalks(reset: true)
             isLoading = false
         }
+        .task(id: talkFilter) {
+            guard detail != nil else { return }
+            try? await Task.sleep(for: .milliseconds(160))
+            guard !Task.isCancelled else { return }
+            await loadTalks(reset: true)
+        }
+    }
+
+    private func loadTalks(reset: Bool) async {
+        guard let catalogue = model.catalogue else { return }
+        isLoadingTalks = true
+        let offset = reset ? 0 : talksPage.items.count
+        let playableOnly = !model.userState.settings.includeArchivalFormats
+        let query = SearchQuery(
+            text: talkFilter,
+            teacherId: teacherId,
+            playableOnly: playableOnly,
+            limit: model.userState.settings.browseLimit,
+            offset: offset
+        )
+        let result = (try? await catalogue.searchMedia(query)) ?? .empty
+        if reset {
+            talksPage = result
+        } else {
+            talksPage = SearchPage(items: talksPage.items + result.items, total: result.total)
+        }
+        isLoadingTalks = false
     }
 
     private func teacherHeroCard(detail: TeacherDetail, palette: BaganTheme.Palette) -> some View {
@@ -265,17 +290,17 @@ struct TeacherDetailView: View {
                 Spacer(minLength: 0)
             }
 
-            if !detail.topTalks.isEmpty {
+            if !talksPage.items.isEmpty {
                 HStack(spacing: 10) {
                     Button {
-                        model.playCollection(detail.topTalks)
+                        model.playCollection(talksPage.items)
                     } label: {
                         Label("Play All", systemImage: "play.fill")
                     }
                     .buttonStyle(BaganPrimaryButtonStyle(compact: true))
 
                     Button {
-                        model.enqueueAll(detail.topTalks)
+                        model.enqueueAll(talksPage.items)
                     } label: {
                         Label("Add to Queue", systemImage: "text.append")
                     }
@@ -336,42 +361,36 @@ struct TeacherDetailView: View {
             HStack {
                 BaganSectionHeading(
                     title: "Talks",
-                    subtitle: detail.talkCount > detail.topTalks.count
-                        ? "Showing first \(detail.topTalks.count) of \(DhammaFormatting.formatNumber(detail.talkCount))"
-                        : "\(detail.topTalks.count) talks"
+                    subtitle: talksPage.items.count < talksPage.total
+                        ? "Showing \(DhammaFormatting.formatNumber(talksPage.items.count)) "
+                            + "of \(DhammaFormatting.formatNumber(talksPage.total))"
+                        : "\(DhammaFormatting.formatNumber(talksPage.total)) talks"
                 )
                 Spacer()
             }
 
-            if detail.topTalks.count > 10 {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.caption)
-                        .foregroundStyle(palette.inkSubtle)
-                    TextField("Filter talks by title…", text: $talkFilter)
-                        .textFieldStyle(.plain)
-                        .font(.subheadline)
-                    if !talkFilter.isEmpty {
-                        Button { talkFilter = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(palette.inkSubtle)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(palette.surface, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(palette.rule, lineWidth: 1)
-                )
+            if detail.talkCount > 10 || !talkFilter.isEmpty {
+                BaganInlineFilterField(placeholder: "Filter talks by title…", text: $talkFilter)
             }
 
             LazyVStack(spacing: 8) {
-                ForEach(filteredTalks) { talk in
+                ForEach(talksPage.items) { talk in
                     TalkRowView(talk: talk, model: model)
+                        .onAppear {
+                            if talk.id == talksPage.items.last?.id,
+                               talksPage.items.count < talksPage.total,
+                               !isLoadingTalks {
+                                Task { await loadTalks(reset: false) }
+                            }
+                        }
                 }
+            }
+
+            if talksPage.items.count < talksPage.total {
+                BaganLoadMoreFooter(isLoading: isLoadingTalks) {
+                    Task { await loadTalks(reset: false) }
+                }
+                .frame(maxWidth: .infinity)
             }
         }
     }

@@ -75,7 +75,8 @@ public enum DhammaGlossary {
         ),
         DhammaGlossaryEntry(
             id: "satipatthana", pali: "Satipaṭṭhāna", myanmar: "သတိပဋ္ဌာန်", english: "Foundations of Mindfulness",
-            definition: "The four establishments of mindfulness: body (kāya), feelings (vedanā), mind (citta), and mental qualities (dhamma).",
+            definition: "The four establishments of mindfulness: body (kāya), feelings (vedanā), "
+                + "mind (citta), and mental qualities (dhamma).",
             aliases: ["satipatthana", "mahasatipatthana"]
         ),
         DhammaGlossaryEntry(
@@ -140,7 +141,8 @@ public enum DhammaGlossary {
         ),
         DhammaGlossaryEntry(
             id: "abhidhamma", pali: "Abhidhamma", myanmar: "အဘိဓမ္မာ", english: "Higher Teaching",
-            definition: "Analytical Theravāda mapping of consciousness, mental factors, matter, and Nibbāna with their conditional relations.",
+            definition: "Analytical Theravāda mapping of consciousness, mental factors, matter, "
+                + "and Nibbāna with their conditional relations.",
             aliases: ["abhidhamma", "cetasika"]
         ),
         DhammaGlossaryEntry(

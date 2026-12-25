@@ -205,10 +205,14 @@ components:
     padding: "{spacing.md}"
   talk-row-hover:
     backgroundColor: "{colors.light.hover-wash}"
-    textColor: "{colors.light.rule}"
+    textColor: "{colors.light.ink}"
     typography: "{typography.caption}"
     rounded: "{rounded.row}"
     padding: "{spacing.md}"
+  hairline-rule-light:
+    backgroundColor: "{colors.light.rule}"
+    textColor: "{colors.light.ink}"
+    height: 1px
   talk-row-dark:
     backgroundColor: "{colors.dark.surface}"
     textColor: "{colors.dark.ink-muted}"
@@ -223,10 +227,14 @@ components:
     padding: "{spacing.md}"
   talk-row-dark-hover:
     backgroundColor: "{colors.dark.hover-wash}"
-    textColor: "{colors.dark.rule}"
+    textColor: "{colors.dark.ink}"
     typography: "{typography.caption}"
     rounded: "{rounded.row}"
     padding: "{spacing.md}"
+  hairline-rule-dark:
+    backgroundColor: "{colors.dark.rule}"
+    textColor: "{colors.dark.ink}"
+    height: 1px
   filter-pill:
     backgroundColor: "{colors.light.surface}"
     textColor: "{colors.light.ink-muted}"
@@ -235,11 +243,11 @@ components:
     padding: "{spacing.sm}"
   scrubber-track:
     backgroundColor: "{colors.light.scrubber-track}"
-    textColor: "{colors.light.ink-subtle}"
+    textColor: "{colors.light.ink}"
     rounded: "{rounded.pill}"
   scrubber-track-dark:
     backgroundColor: "{colors.dark.scrubber-track}"
-    textColor: "{colors.dark.ink-subtle}"
+    textColor: "{colors.dark.ink}"
     rounded: "{rounded.pill}"
   audio-badge:
     backgroundColor: "{colors.light.gold-soft}"

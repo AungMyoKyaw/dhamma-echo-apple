@@ -74,6 +74,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.music
+        NSSupportsLiveActivities: true
         ATSApplicationFontsPath: Fonts
         UIAppFonts:
           - Fonts/source-serif-4-latin.ttf

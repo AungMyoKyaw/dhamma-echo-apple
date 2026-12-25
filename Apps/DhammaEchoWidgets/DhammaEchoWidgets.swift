@@ -1,3 +1,6 @@
+#if os(iOS) && canImport(ActivityKit)
+import ActivityKit
+#endif
 import AppIntents
 import DhammaCore
 import SwiftUI
@@ -280,6 +283,56 @@ struct DhammaEchoPlayControlWidget: ControlWidget {
 }
 #endif
 
+#if os(iOS) && canImport(ActivityKit)
+struct DhammaSessionLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: DhammaSessionActivityAttributes.self) { context in
+            HStack(spacing: 12) {
+                Image(systemName: context.attributes.sessionKind == "meditation" ? "bell.fill" : "moon.fill")
+                    .foregroundStyle(Color(red: 0.890, green: 0.541, blue: 0.420))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(context.state.title)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Text(context.state.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Text(timerInterval: Date()...max(Date(), context.state.endDate), countsDown: true)
+                    .font(.subheadline.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(Color(red: 0.831, green: 0.690, blue: 0.416))
+            }
+            .padding()
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Image(systemName: context.attributes.sessionKind == "meditation" ? "bell.fill" : "moon.fill")
+                        .foregroundStyle(Color(red: 0.890, green: 0.541, blue: 0.420))
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    Text(context.state.title).font(.caption.weight(.semibold)).lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(timerInterval: Date()...max(Date(), context.state.endDate), countsDown: true)
+                        .font(.caption.monospacedDigit())
+                }
+            } compactLeading: {
+                Image(systemName: context.attributes.sessionKind == "meditation" ? "bell.fill" : "moon.fill")
+                    .foregroundStyle(Color(red: 0.890, green: 0.541, blue: 0.420))
+            } compactTrailing: {
+                Text(timerInterval: Date()...max(Date(), context.state.endDate), countsDown: true)
+                    .font(.caption2.monospacedDigit())
+            } minimal: {
+                Image(systemName: "waveform")
+                    .foregroundStyle(Color(red: 0.890, green: 0.541, blue: 0.420))
+            }
+        }
+    }
+}
+#endif
+
 // MARK: - Bundle
 
 @main
@@ -289,6 +342,9 @@ struct DhammaEchoWidgetBundle: WidgetBundle {
         FeaturedDiscourseWidget()
         #if os(iOS)
         DhammaEchoPlayControlWidget()
+        #endif
+        #if os(iOS) && canImport(ActivityKit)
+        DhammaSessionLiveActivity()
         #endif
     }
 }

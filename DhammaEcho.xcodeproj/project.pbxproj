@@ -7,12 +7,16 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0243B231A9B7DC2A3E312244 /* MeditationTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEEADF4FCBB4646763BFD288 /* MeditationTimerView.swift */; };
+		05B44C2F6E5C4BB2787CE071 /* TranscriptGlossaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBDA382F98878EFB28A4FDD6 /* TranscriptGlossaryView.swift */; };
 		16A4AB1D0E510E2CAB412F70 /* dhamma.db in Resources */ = {isa = PBXBuildFile; fileRef = 090CEE4A68DD8EEE3B160A15 /* dhamma.db */; };
 		1C518DDB0D1B6556F1C0E28C /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63C591B1EE6C4845CC5F2D40 /* AppModel.swift */; };
 		1F60C78693A8613BB9472565 /* ScenarioRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0815779A40EC2CE15528C95E /* ScenarioRunner.swift */; };
 		2511E73333C4DD0B2F7370DA /* ScenarioMacCapturer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2503BA054ACF3720B72B073A /* ScenarioMacCapturer.swift */; };
 		2777FEDEE797232055E478C7 /* DhammaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 40CF561A278FB557B53F500B /* DhammaCore */; };
+		28D0E137D6A2A05ED51ECEC6 /* MiniPlayerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 263952D4015E983DB69AD10E /* MiniPlayerViews.swift */; };
 		382525207C65B6B67F43AF78 /* TeachersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89215080598AA66DE742EB15 /* TeachersView.swift */; };
+		38F39CBB5726FFE529DA9E5E /* InspectorSidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED0CE8B6E904FBFEF6D8693A /* InspectorSidebarView.swift */; };
 		40D5A6FB3EEDBD644FF02628 /* DhammaEchoWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 01278A061427C85B39A30E5B /* DhammaEchoWidgets.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4844DCC24DCC67108382798F /* WatchAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13CF9AA94B7CAECDC4AFF889 /* WatchAppModel.swift */; };
 		4D3BD5E17D141B1C337D7E32 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = DE276EC27CFFE1F2EB891E18 /* AppIcon.icon */; };
@@ -20,17 +24,21 @@
 		6528461281A9FFCA71FCD431 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = 010FC42F79D289DB7D782A0B /* Fonts */; };
 		655FC562E758CCE351325FE2 /* BookmarkSheetComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = EECC6694CC40C1DDC5CA3D76 /* BookmarkSheetComponents.swift */; };
 		683C619CBE4E38DBA3038B56 /* DhammaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 21927F0646191F112DDFD4CE /* DhammaCore */; };
+		70E33637DBA17B636F2A6BFE /* BaganListControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501F3B9E5ACF2E0C7053CF66 /* BaganListControls.swift */; };
+		7143DD1DA16064226F314D50 /* Info-CarPlay.plist in Resources */ = {isa = PBXBuildFile; fileRef = 7FF08C51E178AF76F5C48065 /* Info-CarPlay.plist */; };
 		7750F7BBBEAF93088AC56B5B /* DhammaCore in Frameworks */ = {isa = PBXBuildFile; productRef = EDF4DC28FBF72E8485E8261B /* DhammaCore */; };
 		77710AEC9D6F820FE7A6B1A7 /* BaganFilterPill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D8AFE800E89EF3DC97E6B64 /* BaganFilterPill.swift */; };
 		7FB95E7B511EC5DF4BD66F85 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1AC7468009EC2D3C487A6BD /* LibraryView.swift */; };
 		827E5EC87C43F479076ADEFA /* Teachers in Resources */ = {isa = PBXBuildFile; fileRef = 5D09FC73F89C819160635FF6 /* Teachers */; };
 		8B0E47BB11C90DF0C935D5CA /* PlayerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A42380A5DE876F9E207C373 /* PlayerViews.swift */; };
+		8E0BFA7181340CB35DB1C1C4 /* TranscriptManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F09D010E4BC4968FAED3DA8 /* TranscriptManager.swift */; };
 		8E30A77372CCA8759C437A93 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BA957400634EA014B2C537AD /* Assets.xcassets */; };
 		8E56A62E8F29BF35044CC99E /* AppModel+Actions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F884D1B2605BCD4891DA36F /* AppModel+Actions.swift */; };
 		919F14120EA195AB9617080C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E8D2102FB1731128ACA12CB0 /* Assets.xcassets */; };
 		9399077E498D2C7D8E430438 /* CollectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 776C693480083109F7399B58 /* CollectionsView.swift */; };
 		99A0ED462F55CC76A54D7D97 /* DhammaEchoWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A2B1CD15A27D498AB878AA1 /* DhammaEchoWidgets.swift */; };
 		9ADB3E640F55E0DFC6A2B3DE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ABD2763354E306469538B44 /* SettingsView.swift */; };
+		9C3425B060D31B12943E8190 /* MeditationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5141327A9D1AB103FD6216F /* MeditationController.swift */; };
 		9E7CCEFB97FADE0848D865A0 /* DhammaEchoWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = DAF539564B99ACAA49B6150D /* DhammaEchoWatch.app */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A107BE9BC6F132E0CC55CDF1 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = DE276EC27CFFE1F2EB891E18 /* AppIcon.icon */; };
 		A2D5E3D9575E9789750123C2 /* DhammaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5D9921EB85520B844ECED725 /* DhammaCore */; };
@@ -48,11 +56,15 @@
 		D2ADD39B7E975EDD04E12FCC /* BaganSidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1675698D1C44082A29BDB3EB /* BaganSidebarView.swift */; };
 		D34992E760766AF41A394D0E /* DhammaEchoWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20E5823513BF2ACD18AAB09 /* DhammaEchoWatchApp.swift */; };
 		D37A419BAE1ED65FC9542768 /* NowPlayingSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 549EC6D950AFC4892FA855EF /* NowPlayingSheetView.swift */; };
+		D441F4EAA51DE51BE7D393DC /* ManuscriptCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EABDDAE2A6F39351E8F3E7C /* ManuscriptCache.swift */; };
+		D9608E3BAE11531118AF945E /* MenuBarPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B210BC4CBBBB1F77CC628292 /* MenuBarPlayerView.swift */; };
+		DC5EFA7D7F5D77D7AABF48F6 /* AppModel+Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBE82CF0CDC02A98C48AA782 /* AppModel+Library.swift */; };
 		F21BE4590A4729D31E407A70 /* DhammaEchoWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B1EB9D282DB0F617B1DCDDEC /* DhammaEchoWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F9ACC1799B57122945797068 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E8F4BDA41935C98941A109 /* HomeView.swift */; };
 		FA534E00918DCDCB00FE5929 /* BaganTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6977158B7D80A2E9D2ACECCA /* BaganTheme.swift */; };
 		FCBC3D7DDC306D9D57455678 /* DhammaEchoWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A2B1CD15A27D498AB878AA1 /* DhammaEchoWidgets.swift */; };
 		FD039BABF6AE9C04342A678B /* DhammaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 100B948C427E604996F427E6 /* DhammaCore */; };
+		FF240139100417A18CD61AEB /* PDFReaderSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 161ACBD1C39755E7A8DF6C17 /* PDFReaderSheetView.swift */; };
 		FFA23779DC7A277D5403EF2B /* DhammaEchoMacWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0211CE557B7BD10F49303C55 /* DhammaEchoMacWidgets.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -138,34 +150,44 @@
 		0815779A40EC2CE15528C95E /* ScenarioRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioRunner.swift; sourceTree = "<group>"; };
 		090CEE4A68DD8EEE3B160A15 /* dhamma.db */ = {isa = PBXFileReference; path = dhamma.db; sourceTree = "<group>"; };
 		13CF9AA94B7CAECDC4AFF889 /* WatchAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchAppModel.swift; sourceTree = "<group>"; };
+		161ACBD1C39755E7A8DF6C17 /* PDFReaderSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFReaderSheetView.swift; sourceTree = "<group>"; };
 		1675698D1C44082A29BDB3EB /* BaganSidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BaganSidebarView.swift; sourceTree = "<group>"; };
 		16B5482D78F251F50D7D4CEF /* WatchScenarioRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchScenarioRunner.swift; sourceTree = "<group>"; };
 		2503BA054ACF3720B72B073A /* ScenarioMacCapturer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioMacCapturer.swift; sourceTree = "<group>"; };
+		263952D4015E983DB69AD10E /* MiniPlayerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayerViews.swift; sourceTree = "<group>"; };
 		2868DB2174AEDE460C453320 /* DhammaCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DhammaCore; path = Packages/DhammaCore; sourceTree = SOURCE_ROOT; };
 		35E8F4BDA41935C98941A109 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		3A2B1CD15A27D498AB878AA1 /* DhammaEchoWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DhammaEchoWidgets.swift; sourceTree = "<group>"; };
 		3D8AFE800E89EF3DC97E6B64 /* BaganFilterPill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BaganFilterPill.swift; sourceTree = "<group>"; };
 		4ABD2763354E306469538B44 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		4EEE0FA831B60F55F1A53E94 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		501F3B9E5ACF2E0C7053CF66 /* BaganListControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BaganListControls.swift; sourceTree = "<group>"; };
 		549EC6D950AFC4892FA855EF /* NowPlayingSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingSheetView.swift; sourceTree = "<group>"; };
 		5D09FC73F89C819160635FF6 /* Teachers */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Teachers; path = Resources/Teachers; sourceTree = SOURCE_ROOT; };
+		5EABDDAE2A6F39351E8F3E7C /* ManuscriptCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManuscriptCache.swift; sourceTree = "<group>"; };
 		63C591B1EE6C4845CC5F2D40 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		6977158B7D80A2E9D2ACECCA /* BaganTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BaganTheme.swift; sourceTree = "<group>"; };
 		6A42380A5DE876F9E207C373 /* PlayerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerViews.swift; sourceTree = "<group>"; };
 		702AB17CC41D3719E10DE2C7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		776C693480083109F7399B58 /* CollectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionsView.swift; sourceTree = "<group>"; };
+		7FF08C51E178AF76F5C48065 /* Info-CarPlay.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "Info-CarPlay.plist"; sourceTree = "<group>"; };
 		877C70F898C7C93751C984A9 /* ModalViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModalViews.swift; sourceTree = "<group>"; };
 		89215080598AA66DE742EB15 /* TeachersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeachersView.swift; sourceTree = "<group>"; };
 		8C9E6D2D537196D007E01AC0 /* ExploreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploreView.swift; sourceTree = "<group>"; };
 		8E178A5477FD6BF6A0F349CC /* PDFKitDocumentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFKitDocumentView.swift; sourceTree = "<group>"; };
 		95C52708D5EC8CCFA1A81562 /* DhammaEchoWatchWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DhammaEchoWatchWidgets.swift; sourceTree = "<group>"; };
+		9F09D010E4BC4968FAED3DA8 /* TranscriptManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptManager.swift; sourceTree = "<group>"; };
 		9F884D1B2605BCD4891DA36F /* AppModel+Actions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Actions.swift"; sourceTree = "<group>"; };
 		AC5D458DE34B0101D80F9974 /* CarPlaySceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarPlaySceneDelegate.swift; sourceTree = "<group>"; };
 		B1EB9D282DB0F617B1DCDDEC /* DhammaEchoWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DhammaEchoWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B210BC4CBBBB1F77CC628292 /* MenuBarPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPlayerView.swift; sourceTree = "<group>"; };
+		B5141327A9D1AB103FD6216F /* MeditationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeditationController.swift; sourceTree = "<group>"; };
 		BA957400634EA014B2C537AD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BEEADF4FCBB4646763BFD288 /* MeditationTimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeditationTimerView.swift; sourceTree = "<group>"; };
 		CA4FB6DD3437D369AA44A0A6 /* DhammaEchoUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DhammaEchoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D64164F84459BE6AD07714E4 /* CommonComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommonComponents.swift; sourceTree = "<group>"; };
 		DAF539564B99ACAA49B6150D /* DhammaEchoWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DhammaEchoWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DBDA382F98878EFB28A4FDD6 /* TranscriptGlossaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptGlossaryView.swift; sourceTree = "<group>"; };
 		DDEBCF11686159052F87DE8F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		DE276EC27CFFE1F2EB891E18 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		E1663FA88541919394277412 /* DhammaEchoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DhammaEchoApp.swift; sourceTree = "<group>"; };
@@ -173,6 +195,8 @@
 		E20E5823513BF2ACD18AAB09 /* DhammaEchoWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DhammaEchoWatchApp.swift; sourceTree = "<group>"; };
 		E865AE90C1BBFECE92E600EC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		E8D2102FB1731128ACA12CB0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		EBE82CF0CDC02A98C48AA782 /* AppModel+Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Library.swift"; sourceTree = "<group>"; };
+		ED0CE8B6E904FBFEF6D8693A /* InspectorSidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorSidebarView.swift; sourceTree = "<group>"; };
 		EECC6694CC40C1DDC5CA3D76 /* BookmarkSheetComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkSheetComponents.swift; sourceTree = "<group>"; };
 		F0A4F10C9687288289187937 /* DhammaAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DhammaAppIntents.swift; sourceTree = "<group>"; };
 		F220ABBD5241541C14B41B28 /* DhammaEcho.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = DhammaEcho.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -248,6 +272,7 @@
 			isa = PBXGroup;
 			children = (
 				3D8AFE800E89EF3DC97E6B64 /* BaganFilterPill.swift */,
+				501F3B9E5ACF2E0C7053CF66 /* BaganListControls.swift */,
 				1675698D1C44082A29BDB3EB /* BaganSidebarView.swift */,
 				EECC6694CC40C1DDC5CA3D76 /* BookmarkSheetComponents.swift */,
 				D64164F84459BE6AD07714E4 /* CommonComponents.swift */,
@@ -284,12 +309,18 @@
 				776C693480083109F7399B58 /* CollectionsView.swift */,
 				8C9E6D2D537196D007E01AC0 /* ExploreView.swift */,
 				35E8F4BDA41935C98941A109 /* HomeView.swift */,
+				ED0CE8B6E904FBFEF6D8693A /* InspectorSidebarView.swift */,
 				E1AC7468009EC2D3C487A6BD /* LibraryView.swift */,
+				BEEADF4FCBB4646763BFD288 /* MeditationTimerView.swift */,
+				B210BC4CBBBB1F77CC628292 /* MenuBarPlayerView.swift */,
+				263952D4015E983DB69AD10E /* MiniPlayerViews.swift */,
 				877C70F898C7C93751C984A9 /* ModalViews.swift */,
 				549EC6D950AFC4892FA855EF /* NowPlayingSheetView.swift */,
+				161ACBD1C39755E7A8DF6C17 /* PDFReaderSheetView.swift */,
 				6A42380A5DE876F9E207C373 /* PlayerViews.swift */,
 				4ABD2763354E306469538B44 /* SettingsView.swift */,
 				89215080598AA66DE742EB15 /* TeachersView.swift */,
+				DBDA382F98878EFB28A4FDD6 /* TranscriptGlossaryView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -325,6 +356,10 @@
 			children = (
 				63C591B1EE6C4845CC5F2D40 /* AppModel.swift */,
 				9F884D1B2605BCD4891DA36F /* AppModel+Actions.swift */,
+				EBE82CF0CDC02A98C48AA782 /* AppModel+Library.swift */,
+				5EABDDAE2A6F39351E8F3E7C /* ManuscriptCache.swift */,
+				B5141327A9D1AB103FD6216F /* MeditationController.swift */,
+				9F09D010E4BC4968FAED3DA8 /* TranscriptManager.swift */,
 			);
 			path = State;
 			sourceTree = "<group>";
@@ -343,6 +378,7 @@
 			children = (
 				BA957400634EA014B2C537AD /* Assets.xcassets */,
 				E1663FA88541919394277412 /* DhammaEchoApp.swift */,
+				7FF08C51E178AF76F5C48065 /* Info-CarPlay.plist */,
 				E865AE90C1BBFECE92E600EC /* Info.plist */,
 				129C7132490A9F3A42CFDDBF /* CarPlay */,
 				17B4600764C75949307D9EA1 /* Components */,
@@ -626,6 +662,7 @@
 				4D3BD5E17D141B1C337D7E32 /* AppIcon.icon in Resources */,
 				8E30A77372CCA8759C437A93 /* Assets.xcassets in Resources */,
 				6528461281A9FFCA71FCD431 /* Fonts in Resources */,
+				7143DD1DA16064226F314D50 /* Info-CarPlay.plist in Resources */,
 				B1CA5EFE954431A122292F23 /* Localizable.xcstrings in Resources */,
 				827E5EC87C43F479076ADEFA /* Teachers in Resources */,
 				16A4AB1D0E510E2CAB412F70 /* dhamma.db in Resources */,
@@ -683,8 +720,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				8E56A62E8F29BF35044CC99E /* AppModel+Actions.swift in Sources */,
+				DC5EFA7D7F5D77D7AABF48F6 /* AppModel+Library.swift in Sources */,
 				1C518DDB0D1B6556F1C0E28C /* AppModel.swift in Sources */,
 				77710AEC9D6F820FE7A6B1A7 /* BaganFilterPill.swift in Sources */,
+				70E33637DBA17B636F2A6BFE /* BaganListControls.swift in Sources */,
 				D2ADD39B7E975EDD04E12FCC /* BaganSidebarView.swift in Sources */,
 				FA534E00918DCDCB00FE5929 /* BaganTheme.swift in Sources */,
 				655FC562E758CCE351325FE2 /* BookmarkSheetComponents.swift in Sources */,
@@ -695,15 +734,24 @@
 				AB9E93A2F27BD07C6A2F390D /* DhammaEchoApp.swift in Sources */,
 				B12A114870CA3DC000BB0B0A /* ExploreView.swift in Sources */,
 				F9ACC1799B57122945797068 /* HomeView.swift in Sources */,
+				38F39CBB5726FFE529DA9E5E /* InspectorSidebarView.swift in Sources */,
 				7FB95E7B511EC5DF4BD66F85 /* LibraryView.swift in Sources */,
+				D441F4EAA51DE51BE7D393DC /* ManuscriptCache.swift in Sources */,
+				9C3425B060D31B12943E8190 /* MeditationController.swift in Sources */,
+				0243B231A9B7DC2A3E312244 /* MeditationTimerView.swift in Sources */,
+				D9608E3BAE11531118AF945E /* MenuBarPlayerView.swift in Sources */,
+				28D0E137D6A2A05ED51ECEC6 /* MiniPlayerViews.swift in Sources */,
 				AA10882E6341DAC7882D912A /* ModalViews.swift in Sources */,
 				D37A419BAE1ED65FC9542768 /* NowPlayingSheetView.swift in Sources */,
 				A88972A63B7F340B5ED5CC8B /* PDFKitDocumentView.swift in Sources */,
+				FF240139100417A18CD61AEB /* PDFReaderSheetView.swift in Sources */,
 				8B0E47BB11C90DF0C935D5CA /* PlayerViews.swift in Sources */,
 				2511E73333C4DD0B2F7370DA /* ScenarioMacCapturer.swift in Sources */,
 				1F60C78693A8613BB9472565 /* ScenarioRunner.swift in Sources */,
 				9ADB3E640F55E0DFC6A2B3DE /* SettingsView.swift in Sources */,
 				382525207C65B6B67F43AF78 /* TeachersView.swift in Sources */,
+				05B44C2F6E5C4BB2787CE071 /* TranscriptGlossaryView.swift in Sources */,
+				8E0BFA7181340CB35DB1C1C4 /* TranscriptManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -38,6 +38,8 @@ struct HomeView: View {
                 if !model.favoriteTalks.isEmpty {
                     favoritesPreviewSection(palette: palette)
                 }
+
+                silentSittingCard(palette: palette)
             }
             .padding(.horizontal, isCompactWidth ? 16 : 24)
             .padding(.top, isCompactWidth ? 8 : 14)
@@ -80,7 +82,7 @@ struct HomeView: View {
 
     private struct CatalogueTile: Identifiable {
         let id: String
-        let label: String
+        let label: LocalizedStringKey
         let count: String
         let icon: String
         let accent: Color
@@ -93,6 +95,7 @@ struct HomeView: View {
         let audioTotal = includeArchival ? model.summary.audioCount : model.summary.playableAudioCount
         let videoTotal = includeArchival ? model.summary.videoCount : model.summary.playableVideoCount
         let ebookTotal = includeArchival ? model.summary.ebookCount : model.summary.playableEbookCount
+        let teacherTotal = includeArchival ? model.summary.teacherCount : model.summary.playableTeacherCount
         let tiles: [CatalogueTile] = [
             CatalogueTile(
                 id: "audio",
@@ -124,7 +127,7 @@ struct HomeView: View {
             CatalogueTile(
                 id: "teachers",
                 label: "Teachers",
-                count: DhammaFormatting.formatNumber(model.summary.teacherCount),
+                count: DhammaFormatting.formatNumber(teacherTotal),
                 icon: "person.2",
                 accent: palette.ink,
                 tintSoft: palette.surfaceSoft,
@@ -275,7 +278,7 @@ struct HomeView: View {
                         model.toggleFavorite(talkId: talk.id)
                     } label: {
                         Image(systemName: isFav ? "heart.fill" : "heart")
-                            .font(.system(size: 15))
+                            .font(.subheadline)
                             .foregroundStyle(isFav ? palette.lacquer : palette.inkMuted)
                             .frame(width: 36, height: 36)
                             .background(palette.surfaceSoft, in: Circle())
@@ -372,6 +375,36 @@ struct HomeView: View {
         }
     }
 
+    private func silentSittingCard(palette: BaganTheme.Palette) -> some View {
+        Button {
+            model.isMeditationPresented = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "bell.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.gold)
+                    .frame(width: 38, height: 38)
+                    .background(palette.goldSoft, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Silent Sitting Timer")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.ink)
+                    Text("Zero-network meditation timer with Burmese kyizi temple bell.")
+                        .font(.caption)
+                        .foregroundStyle(palette.inkMuted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(palette.inkSubtle)
+            }
+            .padding(14)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(palette.rule, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: - Subviews
 
     private struct CatalogueStatButton: View {
@@ -384,7 +417,7 @@ struct HomeView: View {
             Button(action: tile.action) {
                 HStack(spacing: 10) {
                     Image(systemName: tile.icon)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(tile.accent)
                         .frame(width: 30, height: 30)
                         .background(tile.tintSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -403,7 +436,7 @@ struct HomeView: View {
                     Spacer(minLength: 2)
 
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .foregroundStyle(isHovered ? tile.accent : palette.inkSubtle.opacity(0.65))
                 }
                 .padding(.horizontal, 12)

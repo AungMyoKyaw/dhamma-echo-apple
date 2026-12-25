@@ -337,10 +337,32 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
         await MainActor.run { onStatusChange(.synced(Date())) }
     }
 
+    private struct SentZoneOutcome {
+        var mergedConflict = false
+        var needsZoneRecreate = false
+        var userDeletedZone = false
+    }
+
     private func handleSentZoneChanges(
         _ sent: CKSyncEngine.Event.SentRecordZoneChanges,
         syncEngine: CKSyncEngine
     ) async {
+        await clearSuccessfullySentRecords(sent)
+        var outcome = SentZoneOutcome()
+        await handleFailedRecordSaves(sent.failedRecordSaves, syncEngine: syncEngine, outcome: &outcome)
+        await handleFailedRecordDeletes(sent.failedRecordDeletes, outcome: &outcome)
+
+        if outcome.userDeletedZone {
+            await resetAndRecreateZone(syncEngine: syncEngine, reenqueueAll: true)
+        } else if outcome.needsZoneRecreate {
+            await resetAndRecreateZone(syncEngine: syncEngine, reenqueueAll: false)
+        }
+        if outcome.mergedConflict {
+            await onRemoteMerge()
+        }
+    }
+
+    private func clearSuccessfullySentRecords(_ sent: CKSyncEngine.Event.SentRecordZoneChanges) async {
         var cleared: [(SyncableRecordKind, String)] = []
         for saved in sent.savedRecords {
             if let parsed = CloudKitRecordCodec.parseRecordName(saved.recordID.recordName) {
@@ -356,14 +378,17 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
             }
         }
         try? await store.clearPendingSyncChanges(cleared)
+    }
 
-        var mergedConflict = false
-        var needsZoneRecreate = false
-        var userDeletedZone = false
+    private func handleFailedRecordSaves(
+        _ failures: [CKSyncEngine.Event.SentRecordZoneChanges.FailedRecordSave],
+        syncEngine: CKSyncEngine,
+        outcome: inout SentZoneOutcome
+    ) async {
         var retrySaves: [CKSyncEngine.PendingRecordZoneChange] = []
         var serverWonCleared: [(SyncableRecordKind, String)] = []
 
-        for failed in sent.failedRecordSaves {
+        for failed in failures {
             switch failed.error.code {
             case .serverRecordChanged:
                 guard let serverRecord = failed.error.serverRecord,
@@ -372,41 +397,43 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
                 }
                 let fieldsData = CloudKitRecordCodec.archiveSystemFields(of: serverRecord)
                 try? await store.saveRecordSystemFields(fieldsData, kind: kind, key: key)
-
                 let localWins = await CloudKitRecordCodec.localWinsConflict(
-                    kind: kind,
-                    key: key,
-                    serverRecord: serverRecord,
-                    store: store
+                    kind: kind, key: key, serverRecord: serverRecord, store: store
                 )
                 if localWins {
                     retrySaves.append(.saveRecord(serverRecord.recordID))
                 } else {
                     if await CloudKitRecordMapper.applyRemoteRecord(serverRecord, to: store) {
-                        mergedConflict = true
+                        outcome.mergedConflict = true
                     }
                     serverWonCleared.append((kind, key))
                 }
-
             case .zoneNotFound:
-                needsZoneRecreate = true
-
+                outcome.needsZoneRecreate = true
             case .userDeletedZone:
-                userDeletedZone = true
-
+                outcome.userDeletedZone = true
             case .zoneBusy, .requestRateLimited, .serviceUnavailable:
                 let message = failed.error.localizedDescription
                 await MainActor.run { onStatusChange(.error("Backing off: \(message)")) }
-
             default:
                 break
             }
         }
 
+        if !serverWonCleared.isEmpty {
+            try? await store.clearPendingSyncChanges(serverWonCleared)
+        }
+        if !retrySaves.isEmpty {
+            syncEngine.state.add(pendingRecordZoneChanges: retrySaves)
+        }
+    }
+
+    private func handleFailedRecordDeletes(
+        _ failures: [CKRecord.ID: CKError],
+        outcome: inout SentZoneOutcome
+    ) async {
         var clearedDeletes: [(SyncableRecordKind, String)] = []
-        for failedDelete in sent.failedRecordDeletes {
-            let recordID = failedDelete.key
-            let error = failedDelete.value
+        for (recordID, error) in failures {
             switch error.code {
             case .unknownItem:
                 if let parsed = CloudKitRecordCodec.parseRecordName(recordID.recordName) {
@@ -414,9 +441,9 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
                     clearedDeletes.append(parsed)
                 }
             case .zoneNotFound:
-                needsZoneRecreate = true
+                outcome.needsZoneRecreate = true
             case .userDeletedZone:
-                userDeletedZone = true
+                outcome.userDeletedZone = true
             case .zoneBusy, .requestRateLimited, .serviceUnavailable:
                 let message = error.localizedDescription
                 await MainActor.run { onStatusChange(.error("Backing off: \(message)")) }
@@ -426,21 +453,6 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
         }
         if !clearedDeletes.isEmpty {
             try? await store.clearPendingSyncChanges(clearedDeletes)
-        }
-
-        if !serverWonCleared.isEmpty {
-            try? await store.clearPendingSyncChanges(serverWonCleared)
-        }
-        if !retrySaves.isEmpty {
-            syncEngine.state.add(pendingRecordZoneChanges: retrySaves)
-        }
-        if userDeletedZone {
-            await resetAndRecreateZone(syncEngine: syncEngine, reenqueueAll: true)
-        } else if needsZoneRecreate {
-            await resetAndRecreateZone(syncEngine: syncEngine, reenqueueAll: false)
-        }
-        if mergedConflict {
-            await onRemoteMerge()
         }
     }
 

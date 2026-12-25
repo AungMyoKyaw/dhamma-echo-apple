@@ -1,6 +1,5 @@
 import AVKit
 import DhammaCore
-import PDFKit
 import SwiftUI
 
 #if os(macOS)
@@ -9,17 +8,18 @@ import AppKit
 import UIKit
 #endif
 
-// MARK: - Video Player Sheet (AVKit + AirPlay + PiP)
+// MARK: - Video Player Sheet (AVPlayerViewController + PiP + AirPlay)
 
 struct VideoPlayerSheetView: View {
     @Bindable var model: AppModel
+    @State private var isPiPActive = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.black.ignoresSafeArea()
-                VideoPlayer(player: model.playback.avPlayer)
+                PiPVideoPlayerView(player: model.playback.avPlayer, isPiPActive: $isPiPActive)
                     .ignoresSafeArea(edges: .bottom)
             }
             .navigationTitle(model.playback.currentTalk?.displayTitle ?? "Video")
@@ -35,160 +35,72 @@ struct VideoPlayerSheetView: View {
                 }
             }
         }
+        .onDisappear {
+            if !isPiPActive && model.playback.currentTalk?.isVideo == true && model.playback.isPlaying {
+                model.playback.pause()
+            }
+        }
         #if os(macOS)
         .frame(minWidth: 760, minHeight: 480)
         #endif
     }
 }
 
-// MARK: - Native PDFKit Reader Sheet
+#if os(iOS)
+private struct PiPVideoPlayerView: UIViewControllerRepresentable {
+    let player: AVPlayer
+    @Binding var isPiPActive: Bool
 
-struct PDFReaderSheetView: View {
-    let talk: Talk
-    let url: URL
-    @Bindable var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
+    func makeCoordinator() -> Coordinator { Coordinator(isPiPActive: $isPiPActive) }
 
-    @State private var document: PDFDocument?
-    @State private var currentPageIndex = 0
-    @State private var showBookmarks = false
-    @State private var isLoading = true
-    @State private var loadError: String?
+    func makeUIViewController(context: Context) -> AVPlayerViewController {
+        let controller = AVPlayerViewController()
+        controller.player = player
+        controller.allowsPictureInPicturePlayback = true
+        controller.canStartPictureInPictureAutomaticallyFromInline = true
+        controller.delegate = context.coordinator
+        return controller
+    }
 
-    var body: some View {
-        let palette = BaganTheme.palette(for: colorScheme)
-
-        NavigationStack {
-            Group {
-                if let document {
-                    PDFKitDocumentView(
-                        document: document,
-                        initialPageIndex: model.userState.resumes[talk.id]?.pageIndex ?? 0,
-                        currentPageIndex: $currentPageIndex,
-                        onPageChanged: { index in
-                            model.savePDFPage(talkId: talk.id, pageIndex: index)
-                        }
-                    )
-                } else if isLoading {
-                    ProgressView("Loading manuscript PDF…")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(palette.paper)
-                } else {
-                    BaganEmptyCard(
-                        icon: "doc.text.magnifyingglass",
-                        title: "Could not open PDF",
-                        message: loadError ?? "The remote PDF could not be loaded.",
-                        actionTitle: "Retry"
-                    ) {
-                        Task { await loadDocument() }
-                    }
-                    .padding(24)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(palette.paper)
-                }
-            }
-            .navigationTitle(talk.displayTitle)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    HStack(spacing: 12) {
-                        Button("Bookmarks", systemImage: "bookmark") {
-                            showBookmarks = true
-                        }
-                        if model.userState.downloads[talk.id] == nil {
-                            Button("Download", systemImage: "arrow.down.circle") {
-                                model.downloadManager.startDownload(for: talk)
-                            }
-                        }
-                    }
-                }
-            }
-            .sheet(isPresented: $showBookmarks) {
-                NavigationStack {
-                    ScrollView {
-                        StudyBookmarksSection(
-                            talkId: talk.id,
-                            currentPosition: 0,
-                            currentPageIndex: currentPageIndex,
-                            model: model
-                        ) { bookmark in
-                            if let page = bookmark.pageIndex {
-                                currentPageIndex = page
-                                model.savePDFPage(talkId: talk.id, pageIndex: page)
-                            }
-                            showBookmarks = false
-                        }
-                        .padding(20)
-                    }
-                    .background(palette.paper)
-                    .navigationTitle("Bookmarks")
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showBookmarks = false }
-                        }
-                    }
-                }
-                #if os(macOS)
-                .frame(minWidth: 420, minHeight: 340)
-                #endif
-            }
-        }
-        #if os(macOS)
-        .frame(minWidth: 760, minHeight: 620)
-        #endif
-        .task(id: url) {
-            await loadDocument()
+    func updateUIViewController(_ uiViewController: AVPlayerViewController, context: Context) {
+        if uiViewController.player !== player {
+            uiViewController.player = player
         }
     }
 
-    private func loadDocument() async {
-        isLoading = true
-        loadError = nil
-        if url.isFileURL {
-            document = PDFDocument(url: url)
-            if document == nil { loadError = "Local PDF file could not be decoded." }
-            isLoading = false
-            return
+    final class Coordinator: NSObject, AVPlayerViewControllerDelegate {
+        @Binding var isPiPActive: Bool
+        init(isPiPActive: Binding<Bool>) { _isPiPActive = isPiPActive }
+
+        func playerViewControllerDidStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
+            isPiPActive = true
         }
 
-        var candidates = talk.mediaURLCandidates
-        if !candidates.contains(url) {
-            candidates.insert(url, at: 0)
+        func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
+            isPiPActive = false
         }
-        let pdfMagic = Data("%PDF".utf8)
-        var lastMessage = "No approved HTTPS PDF URL available."
-
-        for candidate in candidates {
-            do {
-                let (data, response) = try await URLSession.shared.data(from: candidate)
-                if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                    lastMessage = "Server returned HTTP \(http.statusCode)."
-                    continue
-                }
-                guard data.prefix(4) == pdfMagic else {
-                    lastMessage = "Downloaded data is not a valid PDF document."
-                    continue
-                }
-                if let doc = PDFDocument(data: data) {
-                    document = doc
-                    isLoading = false
-                    return
-                }
-                lastMessage = "Downloaded PDF could not be decoded."
-            } catch {
-                lastMessage = error.localizedDescription
-            }
-        }
-        loadError = lastMessage
-        isLoading = false
     }
 }
+#elseif os(macOS)
+private struct PiPVideoPlayerView: NSViewRepresentable {
+    let player: AVPlayer
+    @Binding var isPiPActive: Bool
+
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.player = player
+        view.allowsPictureInPicturePlayback = true
+        view.controlsStyle = .floating
+        return view
+    }
+
+    func updateNSView(_ nsView: AVPlayerView, context: Context) {
+        if nsView.player !== player {
+            nsView.player = player
+        }
+    }
+}
+#endif
 
 // MARK: - Queue Sheet & Quick Jump Modal
 
@@ -239,7 +151,8 @@ struct QueueSheetView: View {
                                     } label: {
                                         Image(systemName: model.playback.isPlaying ? "pause.fill" : "play.fill")
                                             .foregroundStyle(palette.lacquer)
-                                            .frame(width: 32, height: 32)
+                                            .frame(minWidth: 44, minHeight: 44)
+                                            .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -331,6 +244,7 @@ struct QuickJumpView: View {
 
     @State private var query = ""
     @State private var results: QuickSearchResults = .empty
+    @FocusState private var isSearchFocused: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
 
@@ -360,10 +274,24 @@ struct QuickJumpView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .searchable(text: $query, prompt: "Jump to a teacher, collection, or talk")
+            .searchFocused($isSearchFocused)
             .onAppear {
+                isSearchFocused = true
                 #if DEBUG
                 if !model.scenarioQuickJumpQuery.isEmpty { query = model.scenarioQuickJumpQuery }
                 #endif
+            }
+            .onSubmit(of: .search) {
+                if let firstTalk = results.talks.first {
+                    dismiss()
+                    model.play(talk: firstTalk)
+                } else if let firstTeacher = results.teachers.first {
+                    dismiss()
+                    onSelectTeacher(firstTeacher)
+                } else if let firstCollection = results.collections.first {
+                    dismiss()
+                    onSelectCollection(firstCollection)
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -375,7 +303,8 @@ struct QuickJumpView: View {
                     results = .empty
                     return
                 }
-                results = (try? await model.catalogue?.quickSearch(query, perGroup: 6)) ?? .empty
+                let playableOnly = !model.userState.settings.includeArchivalFormats
+                results = (try? await model.catalogue?.quickSearch(query, playableOnly: playableOnly, perGroup: 6)) ?? .empty
             }
         }
         #if os(iOS)
@@ -396,7 +325,7 @@ struct QuickJumpView: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(talk.displayTitle).lineLimit(1)
+                                Text(talk.displayTitle).lineLimit(1).myanmarScriptSafeLine()
                                 Text(talk.teacherName)
                                     .font(.caption)
                                     .foregroundStyle(palette.inkMuted)
@@ -426,7 +355,7 @@ struct QuickJumpView: View {
                                 size: 30,
                                 isFeatured: true
                             )
-                            Text(teacher.name).lineLimit(1)
+                            Text(teacher.name).lineLimit(1).myanmarScriptSafeLine()
                             Spacer()
                             Text("\(DhammaFormatting.formatNumber(teacher.talkCount))")
                                 .font(.caption.monospacedDigit())
@@ -456,7 +385,7 @@ struct QuickJumpView: View {
                                 size: 28,
                                 isFeatured: teacher.isFeatured
                             )
-                            Text(teacher.name).lineLimit(1)
+                            Text(teacher.name).lineLimit(1).myanmarScriptSafeLine()
                             Spacer()
                             Text("\(DhammaFormatting.formatNumber(teacher.talkCount))")
                                 .font(.caption.monospacedDigit())
@@ -477,7 +406,7 @@ struct QuickJumpView: View {
                         onSelectCollection(col)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(col.name).lineLimit(2)
+                            Text(col.name).lineLimit(2).myanmarScriptSafeLine()
                             Text(col.teacherName)
                                 .font(.caption)
                                 .foregroundStyle(palette.inkMuted)
@@ -499,7 +428,7 @@ struct QuickJumpView: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(talk.displayTitle).lineLimit(1)
+                                Text(talk.displayTitle).lineLimit(1).myanmarScriptSafeLine()
                                 Text(talk.teacherName)
                                     .font(.caption)
                                     .foregroundStyle(palette.inkMuted)

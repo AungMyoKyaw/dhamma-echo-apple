@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Shared capsule filter pill used across Explore, Teachers, and Collections views.
 struct BaganFilterPill: View {
-    let title: String
+    let title: LocalizedStringKey
     var systemImage: String?
     let isActive: Bool
     var activeFill: Color?
@@ -10,6 +10,38 @@ struct BaganFilterPill: View {
     var action: (() -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
+
+    init(
+        title: LocalizedStringKey,
+        systemImage: String? = nil,
+        isActive: Bool,
+        activeFill: Color? = nil,
+        activeForeground: Color? = nil,
+        action: (() -> Void)? = nil
+    ) {
+        self.title = title
+        self.systemImage = systemImage
+        self.isActive = isActive
+        self.activeFill = activeFill
+        self.activeForeground = activeForeground
+        self.action = action
+    }
+
+    init(
+        rawTitle: String,
+        systemImage: String? = nil,
+        isActive: Bool,
+        activeFill: Color? = nil,
+        activeForeground: Color? = nil,
+        action: (() -> Void)? = nil
+    ) {
+        self.title = LocalizedStringKey(rawTitle)
+        self.systemImage = systemImage
+        self.isActive = isActive
+        self.activeFill = activeFill
+        self.activeForeground = activeForeground
+        self.action = action
+    }
 
     var body: some View {
         let palette = BaganTheme.palette(for: colorScheme)

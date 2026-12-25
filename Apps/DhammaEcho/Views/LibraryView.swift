@@ -4,6 +4,7 @@ import SwiftUI
 struct LibraryView: View {
     @Bindable var model: AppModel
     @State private var segment: LibrarySegment = .favorites
+    @State private var bookmarkFilter = ""
     @State private var showClearHistoryConfirm = false
     @State private var showClearQueueConfirm = false
 
@@ -21,32 +22,48 @@ struct LibraryView: View {
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .frame(maxWidth: 560)
+            .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
             .background(palette.paper)
 
             Divider().overlay(palette.rule)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    switch segment {
-                    case .favorites:
-                        favoritesContent(palette: palette)
-                    case .history:
-                        historyContent(palette: palette)
-                    case .downloads:
-                        downloadsContent(palette: palette)
-                    case .queue:
-                        queueContent(palette: palette)
+            if segment == .queue {
+                queueContent(palette: palette)
+                    .background(palette.paper)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        switch segment {
+                        case .favorites:
+                            favoritesContent(palette: palette)
+                        case .bookmarks:
+                            bookmarksContent(palette: palette)
+                        case .history:
+                            historyContent(palette: palette)
+                        case .downloads:
+                            downloadsContent(palette: palette)
+                        case .queue:
+                            EmptyView()
+                        }
                     }
+                    .padding(16)
+                    .frame(maxWidth: 1160, alignment: .leading)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(16)
-                .frame(maxWidth: 1160, alignment: .leading)
-                .frame(maxWidth: .infinity)
+                .background(palette.paper)
             }
-            .background(palette.paper)
         }
         .navigationTitle("Library")
+        .toolbar {
+            #if os(iOS)
+            if segment == .queue && !model.queueTalks.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    EditButton()
+                }
+            }
+            #endif
+        }
         .onAppear { consumePendingSegment() }
         .onChange(of: model.pendingLibrarySegment) { _, _ in consumePendingSegment() }
         .confirmationDialog(
@@ -76,9 +93,10 @@ struct LibraryView: View {
         }
     }
 
-    private func shortSegmentLabel(_ item: LibrarySegment) -> String {
+    private func shortSegmentLabel(_ item: LibrarySegment) -> LocalizedStringKey {
         switch item {
         case .favorites: "Favorites"
+        case .bookmarks: "Bookmarks"
         case .history: "History"
         case .downloads: "Offline"
         case .queue: "Queue"
@@ -115,6 +133,127 @@ struct LibraryView: View {
                     TalkRowView(talk: talk, model: model)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func bookmarksContent(palette: BaganTheme.Palette) -> some View {
+        let query = bookmarkFilter.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let filtered = model.userState.bookmarks.filter { bm in
+            guard !query.isEmpty else { return true }
+            let talkTitle = model.bookmarkedTalks[bm.talkId]?.displayTitle.lowercased() ?? ""
+            let teacher = model.bookmarkedTalks[bm.talkId]?.teacherName.lowercased() ?? ""
+            return bm.note.lowercased().contains(query) || talkTitle.contains(query) || teacher.contains(query)
+        }
+        let grouped = Dictionary(grouping: filtered, by: \.talkId)
+        let sortedTalkIDs = grouped.keys.sorted { lhs, rhs in
+            let lTime = grouped[lhs]?.first?.createdAt ?? 0
+            let rTime = grouped[rhs]?.first?.createdAt ?? 0
+            return lTime > rTime
+        }
+
+        if model.userState.bookmarks.isEmpty {
+            BaganEmptyCard(
+                icon: "bookmark",
+                title: "No study bookmarks yet",
+                message: "Save timestamp markers from Now Playing or page markers from any PDF manuscript."
+            )
+        } else {
+            BaganInlineFilterField(placeholder: "Filter bookmarks or talks…", text: $bookmarkFilter)
+
+            if sortedTalkIDs.isEmpty {
+                BaganEmptyCard(
+                    icon: "magnifyingglass",
+                    title: "No matching bookmarks",
+                    message: "No saved markers matched \"\(bookmarkFilter)\"."
+                )
+            } else {
+                LazyVStack(spacing: 12) {
+                    ForEach(sortedTalkIDs, id: \.self) { talkId in
+                        let talk = model.bookmarkedTalks[talkId]
+                        let items = grouped[talkId] ?? []
+                        bookmarkGroupCard(talkId: talkId, talk: talk, items: items, palette: palette)
+                    }
+                }
+            }
+        }
+    }
+
+    private func bookmarkGroupCard(
+        talkId: Int64,
+        talk: Talk?,
+        items: [StudyBookmark],
+        palette: BaganTheme.Palette
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(talk?.displayTitle ?? "Talk #\(talkId)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.ink)
+                    .lineLimit(2)
+                if let teacher = talk?.teacherName {
+                    Text(teacher)
+                        .font(.caption)
+                        .foregroundStyle(palette.inkMuted)
+                }
+            }
+            ForEach(items) { bookmark in
+                HStack(spacing: 10) {
+                    Button {
+                        jumpToBookmark(bookmark, talk: talk)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text(bookmark.pageIndex.map { "p.\($0 + 1)" } ?? DhammaFormatting.formatDuration(bookmark.position))
+                                .font(.caption.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(palette.lacquer)
+                            Text(bookmark.note.isEmpty ? "Saved marker" : bookmark.note)
+                                .font(.subheadline)
+                                .foregroundStyle(palette.ink)
+                                .lineLimit(2)
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        model.deleteBookmark(id: bookmark.id)
+                    } label: {
+                        #if os(iOS)
+                        let hit: CGFloat = 44
+                        #else
+                        let hit: CGFloat = 32
+                        #endif
+                        Image(systemName: "trash")
+                            .font(.caption)
+                            .foregroundStyle(palette.inkSubtle)
+                            .frame(minWidth: hit, minHeight: hit)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Delete bookmark")
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(palette.surfaceSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+        }
+        .padding(14)
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(palette.rule, lineWidth: 1))
+    }
+
+    private func jumpToBookmark(_ bookmark: StudyBookmark, talk: Talk?) {
+        guard let talk else { return }
+        if talk.isEbook {
+            if let page = bookmark.pageIndex {
+                model.savePDFPage(talkId: talk.id, pageIndex: page)
+            }
+            model.openEbook(talk)
+        } else {
+            model.play(talk: talk)
+            model.playback.seek(to: bookmark.position)
+            model.isNowPlayingPresented = true
         }
     }
 
@@ -219,63 +358,65 @@ struct LibraryView: View {
     @ViewBuilder
     private func queueContent(palette: BaganTheme.Palette) -> some View {
         if model.queueTalks.isEmpty {
-            BaganEmptyCard(
-                icon: "list.bullet",
-                title: "Up Next queue is empty",
-                message: "Add talks from Explore, Teachers, or Collections to build a quiet listening session."
-            )
-        } else {
-            HStack(spacing: 12) {
-                Text("\(model.queueTalks.count) talks up next")
-                    .font(.caption.weight(.medium).monospacedDigit())
-                    .foregroundStyle(palette.inkMuted)
-                Spacer()
-                Button {
-                    model.playCollection(model.queueTalks)
-                } label: {
-                    Label("Play Queue", systemImage: "play.fill")
-                }
-                .buttonStyle(BaganSecondaryButtonStyle(compact: true))
-
-                Button("Clear", role: .destructive) {
-                    showClearQueueConfirm = true
-                }
-                .font(.caption.weight(.medium))
-                .foregroundStyle(palette.danger)
-                .buttonStyle(.plain)
+            ScrollView {
+                BaganEmptyCard(
+                    icon: "list.bullet",
+                    title: "Up Next queue is empty",
+                    message: "Add talks from Explore, Teachers, or Collections to build a quiet listening session."
+                )
+                .padding(16)
+                .frame(maxWidth: 1160)
+                .frame(maxWidth: .infinity)
             }
-
+        } else {
             List {
-                ForEach(Array(model.queueTalks.enumerated()), id: \.element.id) { index, talk in
-                    HStack(spacing: 8) {
-                        TalkRowView(talk: talk, model: model, trackNumber: index + 1)
+                Section {
+                    HStack(spacing: 12) {
+                        Text("\(model.queueTalks.count) talks up next")
+                            .font(.caption.weight(.medium).monospacedDigit())
+                            .foregroundStyle(palette.inkMuted)
+                        Spacer()
                         Button {
-                            model.removeFromQueue(at: IndexSet(integer: index))
+                            model.playCollection(model.queueTalks)
                         } label: {
-                            Image(systemName: "xmark.circle")
-                                .font(.callout)
-                                .foregroundStyle(palette.inkSubtle)
-                                .frame(minWidth: 36, minHeight: 36)
-                                .contentShape(Rectangle())
+                            Label("Play Queue", systemImage: "play.fill")
                         }
+                        .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+
+                        Button("Clear", role: .destructive) {
+                            showClearQueueConfirm = true
+                        }
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(palette.danger)
                         .buttonStyle(.plain)
-                        .help("Remove from queue")
-                        .accessibilityLabel("Remove \(talk.displayTitle) from queue")
                     }
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
-                }
-                .onMove { source, destination in
-                    model.moveQueue(from: source, to: destination)
-                }
-                .onDelete { offsets in
-                    model.removeFromQueue(at: offsets)
+
+                    ForEach(Array(model.queueTalks.enumerated()), id: \.element.id) { index, talk in
+                        TalkRowView(talk: talk, model: model, trackNumber: index + 1)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(role: .destructive) {
+                                    model.removeFromQueue(at: IndexSet(integer: index))
+                                } label: {
+                                    Label("Remove", systemImage: "trash")
+                                }
+                            }
+                    }
+                    .onMove { source, destination in
+                        model.moveQueue(from: source, to: destination)
+                    }
+                    .onDelete { offsets in
+                        model.removeFromQueue(at: offsets)
+                    }
                 }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .frame(minHeight: CGFloat(max(model.queueTalks.count, 1)) * 78)
         }
     }
 }

@@ -12,43 +12,64 @@ enum CloudKitRecordMapper {
     ) async -> CKRecord? {
         let systemFieldsData = try? await store.loadRecordSystemFields(kind: kind, key: key)
         switch kind {
-        case .favorite:
-            guard let talkId = Int64(key),
-                  let entry = try? await store.favoriteEntry(talkId: talkId) else {
+        case .favorite, .history, .resume:
+            return await makeCorePlaybackRecord(
+                recordID: recordID, kind: kind, key: key, store: store, systemFieldsData: systemFieldsData
+            )
+        case .bookmark, .completed, .meditation:
+            return await makeStudyRecord(
+                recordID: recordID, kind: kind, key: key, store: store, systemFieldsData: systemFieldsData
+            )
+        case .queue:
+            let queueUpdatedAt = (try? await store.queueUpdatedAt()) ?? 0
+            let record = CloudKitRecordCodec.hydrateRecord(
+                recordType: kind.rawValue, recordID: recordID, systemFieldsData: systemFieldsData
+            )
+            record["talkIds"] = snapshot.queue as CKRecordValue
+            record["updatedAt"] = queueUpdatedAt as CKRecordValue
+            return record
+        case .settings:
+            guard let data = try? JSONEncoder().encode(snapshot.settings),
+                  let json = String(data: data, encoding: .utf8) else {
                 return nil
             }
             let record = CloudKitRecordCodec.hydrateRecord(
-                recordType: kind.rawValue,
-                recordID: recordID,
-                systemFieldsData: systemFieldsData
+                recordType: kind.rawValue, recordID: recordID, systemFieldsData: systemFieldsData
+            )
+            record["payload"] = json as CKRecordValue
+            record["updatedAt"] = snapshot.settings.updatedAt as CKRecordValue
+            return record
+        }
+    }
+
+    private static func makeCorePlaybackRecord(
+        recordID: CKRecord.ID,
+        kind: SyncableRecordKind,
+        key: String,
+        store: UserStateStore,
+        systemFieldsData: Data?
+    ) async -> CKRecord? {
+        switch kind {
+        case .favorite:
+            guard let talkId = Int64(key), let entry = try? await store.favoriteEntry(talkId: talkId) else { return nil }
+            let record = CloudKitRecordCodec.hydrateRecord(
+                recordType: kind.rawValue, recordID: recordID, systemFieldsData: systemFieldsData
             )
             record["talkId"] = entry.talkId as CKRecordValue
             record["addedAt"] = entry.addedAt as CKRecordValue
             return record
-
         case .history:
-            guard let talkId = Int64(key),
-                  let entry = try? await store.historyEntry(talkId: talkId) else {
-                return nil
-            }
+            guard let talkId = Int64(key), let entry = try? await store.historyEntry(talkId: talkId) else { return nil }
             let record = CloudKitRecordCodec.hydrateRecord(
-                recordType: kind.rawValue,
-                recordID: recordID,
-                systemFieldsData: systemFieldsData
+                recordType: kind.rawValue, recordID: recordID, systemFieldsData: systemFieldsData
             )
             record["talkId"] = entry.talkId as CKRecordValue
             record["playedAt"] = entry.playedAt as CKRecordValue
             return record
-
         case .resume:
-            guard let talkId = Int64(key),
-                  let entry = try? await store.resumeEntry(talkId: talkId) else {
-                return nil
-            }
+            guard let talkId = Int64(key), let entry = try? await store.resumeEntry(talkId: talkId) else { return nil }
             let record = CloudKitRecordCodec.hydrateRecord(
-                recordType: kind.rawValue,
-                recordID: recordID,
-                systemFieldsData: systemFieldsData
+                recordType: kind.rawValue, recordID: recordID, systemFieldsData: systemFieldsData
             )
             record["talkId"] = entry.talkId as CKRecordValue
             record["position"] = entry.position as CKRecordValue
@@ -56,15 +77,23 @@ enum CloudKitRecordMapper {
             record["pageIndex"] = Int64(entry.pageIndex) as CKRecordValue
             record["updatedAt"] = entry.updatedAt as CKRecordValue
             return record
+        default:
+            return nil
+        }
+    }
 
+    private static func makeStudyRecord(
+        recordID: CKRecord.ID,
+        kind: SyncableRecordKind,
+        key: String,
+        store: UserStateStore,
+        systemFieldsData: Data?
+    ) async -> CKRecord? {
+        switch kind {
         case .bookmark:
-            guard let bookmark = try? await store.bookmark(id: key) else {
-                return nil
-            }
+            guard let bookmark = try? await store.bookmark(id: key) else { return nil }
             let record = CloudKitRecordCodec.hydrateRecord(
-                recordType: kind.rawValue,
-                recordID: recordID,
-                systemFieldsData: systemFieldsData
+                recordType: kind.rawValue, recordID: recordID, systemFieldsData: systemFieldsData
             )
             record["id"] = bookmark.id as CKRecordValue
             record["talkId"] = bookmark.talkId as CKRecordValue
@@ -73,29 +102,18 @@ enum CloudKitRecordMapper {
             record["note"] = bookmark.note as CKRecordValue
             record["createdAt"] = bookmark.createdAt as CKRecordValue
             return record
-
         case .completed:
-            guard let talkId = Int64(key),
-                  let entry = try? await store.completedEntry(talkId: talkId) else {
-                return nil
-            }
+            guard let talkId = Int64(key), let entry = try? await store.completedEntry(talkId: talkId) else { return nil }
             let record = CloudKitRecordCodec.hydrateRecord(
-                recordType: kind.rawValue,
-                recordID: recordID,
-                systemFieldsData: systemFieldsData
+                recordType: kind.rawValue, recordID: recordID, systemFieldsData: systemFieldsData
             )
             record["talkId"] = entry.talkId as CKRecordValue
             record["completedAt"] = entry.completedAt as CKRecordValue
             return record
-
         case .meditation:
-            guard let session = try? await store.meditationSession(id: key) else {
-                return nil
-            }
+            guard let session = try? await store.meditationSession(id: key) else { return nil }
             let record = CloudKitRecordCodec.hydrateRecord(
-                recordType: kind.rawValue,
-                recordID: recordID,
-                systemFieldsData: systemFieldsData
+                recordType: kind.rawValue, recordID: recordID, systemFieldsData: systemFieldsData
             )
             record["id"] = session.id as CKRecordValue
             record["durationSeconds"] = Int64(session.durationSeconds) as CKRecordValue
@@ -103,31 +121,8 @@ enum CloudKitRecordMapper {
             record["talkId"] = session.talkId.map { $0 as CKRecordValue }
             record["completedAt"] = session.completedAt as CKRecordValue
             return record
-
-        case .queue:
-            let queueUpdatedAt = (try? await store.queueUpdatedAt()) ?? 0
-            let record = CloudKitRecordCodec.hydrateRecord(
-                recordType: kind.rawValue,
-                recordID: recordID,
-                systemFieldsData: systemFieldsData
-            )
-            record["talkIds"] = snapshot.queue as CKRecordValue
-            record["updatedAt"] = queueUpdatedAt as CKRecordValue
-            return record
-
-        case .settings:
-            guard let data = try? JSONEncoder().encode(snapshot.settings),
-                  let json = String(data: data, encoding: .utf8) else {
-                return nil
-            }
-            let record = CloudKitRecordCodec.hydrateRecord(
-                recordType: kind.rawValue,
-                recordID: recordID,
-                systemFieldsData: systemFieldsData
-            )
-            record["payload"] = json as CKRecordValue
-            record["updatedAt"] = snapshot.settings.updatedAt as CKRecordValue
-            return record
+        default:
+            return nil
         }
     }
 

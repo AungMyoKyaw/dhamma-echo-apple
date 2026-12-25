@@ -65,17 +65,9 @@ struct CollectionsView: View {
                         }
 
                         if page.items.count < page.total {
-                            Button {
+                            BaganLoadMoreFooter(isLoading: isLoading) {
                                 Task { await loadCollections(reset: false) }
-                            } label: {
-                                if isLoading {
-                                    ProgressView().controlSize(.small)
-                                } else {
-                                    Text("Load More")
-                                }
                             }
-                            .buttonStyle(BaganSecondaryButtonStyle())
-                            .padding(.vertical, 12)
                         }
                     }
                     .padding(16)
@@ -92,7 +84,7 @@ struct CollectionsView: View {
                 Menu {
                     Picker("Sort Collections", selection: $sortOrder) {
                         ForEach(CollectionSortOrder.allCases) { option in
-                            Text(option.label).tag(option)
+                            Text(option.label(for: model.currentLocale)).tag(option)
                         }
                     }
                 } label: {
@@ -114,7 +106,7 @@ struct CollectionsView: View {
             HStack(spacing: 8) {
                 ForEach(CollectionSortOrder.allCases) { option in
                     BaganFilterPill(
-                        title: option.label,
+                        rawTitle: option.label(for: model.currentLocale),
                         systemImage: option == .featured ? "star.fill" : nil,
                         isActive: sortOrder == option
                     ) {
@@ -130,9 +122,11 @@ struct CollectionsView: View {
         guard let catalogue = model.catalogue else { return }
         isLoading = true
         let offset = reset ? 0 : page.items.count
+        let playableOnly = !model.userState.settings.includeArchivalFormats
         let result = (try? await catalogue.collectionsPage(
             filter: searchText.isEmpty ? nil : searchText,
             sort: sortOrder,
+            playableOnly: playableOnly,
             limit: 120,
             offset: offset
         )) ?? .empty
@@ -219,6 +213,7 @@ struct CollectionDetailView: View {
     @Bindable var model: AppModel
     @State private var detail: CollectionDetail?
     @State private var trackFilter = ""
+    @State private var showLargeDownloadConfirm = false
     @State private var isLoading = true
 
     @Environment(\.colorScheme) private var colorScheme
@@ -257,11 +252,31 @@ struct CollectionDetailView: View {
                                 .lineSpacing(3)
                         }
 
+                        let completedCount = detail.tracks.filter { model.isCompleted($0.id) }.count
+                        let nextUnplayedIndex = detail.tracks.firstIndex {
+                            $0.isPlayableNatively && !model.isCompleted($0.id)
+                        }
+                        if completedCount > 0 {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(completedCount) of \(detail.tracks.count) completed")
+                                    .font(.caption.weight(.medium).monospacedDigit())
+                                    .foregroundStyle(palette.sage)
+                                BaganProgressTrack(
+                                    progress: Double(completedCount) / Double(max(detail.tracks.count, 1)),
+                                    height: 4,
+                                    tint: palette.sage
+                                )
+                            }
+                        }
+
                         HStack(spacing: 10) {
                             Button {
-                                model.playCollection(detail.tracks)
+                                model.playCollection(detail.tracks, startingAt: nextUnplayedIndex ?? 0)
                             } label: {
-                                Label("Play All", systemImage: "play.fill")
+                                Label(
+                                    completedCount > 0 && nextUnplayedIndex != nil ? "Continue Next" : "Play All",
+                                    systemImage: "play.fill"
+                                )
                             }
                             .buttonStyle(BaganPrimaryButtonStyle(compact: true))
 
@@ -280,15 +295,18 @@ struct CollectionDetailView: View {
                                     }
                                     model.showToast("Cancelled collection downloads.")
                                 } else {
-                                    let count = model.downloadManager.downloadCollection(
-                                        detail.tracks,
-                                        existingDownloads: model.userState.downloads
-                                    )
-                                    model.showToast(
-                                        count > 0
-                                            ? "Downloading \(count) talks for offline listening…"
-                                            : "Collection already downloaded."
-                                    )
+                                    let pendingCount = detail.tracks.filter {
+                                        $0.isDownloadable
+                                            && model.downloadManager.localFileURL(
+                                                forTalkId: $0.id,
+                                                downloads: model.userState.downloads
+                                            ) == nil
+                                    }.count
+                                    if pendingCount > 25 {
+                                        showLargeDownloadConfirm = true
+                                    } else {
+                                        startBatchDownload(tracks: detail.tracks)
+                                    }
                                 }
                             } label: {
                                 Label(
@@ -309,28 +327,7 @@ struct CollectionDetailView: View {
                     )
 
                     if detail.tracks.count > 12 {
-                        HStack(spacing: 8) {
-                            Image(systemName: "magnifyingglass")
-                                .font(.caption)
-                                .foregroundStyle(palette.inkSubtle)
-                            TextField("Filter talks in collection…", text: $trackFilter)
-                                .textFieldStyle(.plain)
-                                .font(.subheadline)
-                            if !trackFilter.isEmpty {
-                                Button { trackFilter = "" } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundStyle(palette.inkSubtle)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .strokeBorder(palette.rule, lineWidth: 1)
-                        )
+                        BaganInlineFilterField(placeholder: "Filter talks in collection…", text: $trackFilter)
                     }
 
                     LazyVStack(spacing: 8) {
@@ -358,8 +355,35 @@ struct CollectionDetailView: View {
         #endif
         .task(id: collectionId) {
             isLoading = true
-            detail = try? await model.catalogue?.collectionDetail(id: collectionId)
+            let playableOnly = !model.userState.settings.includeArchivalFormats
+            detail = try? await model.catalogue?.collectionDetail(id: collectionId, playableOnly: playableOnly)
             isLoading = false
         }
+        .confirmationDialog(
+            "Download Entire Collection?",
+            isPresented: $showLargeDownloadConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Download \(detail?.tracks.filter(\.isDownloadable).count ?? 0) Talks") {
+                if let tracks = detail?.tracks {
+                    startBatchDownload(tracks: tracks)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Up to 3 downloads run at a time in the background. You can cancel anytime.")
+        }
+    }
+
+    private func startBatchDownload(tracks: [Talk]) {
+        let count = model.downloadManager.downloadCollection(
+            tracks,
+            existingDownloads: model.userState.downloads
+        )
+        model.showToast(
+            count > 0
+                ? "Queued \(count) talks for offline listening…"
+                : "Collection already downloaded."
+        )
     }
 }
