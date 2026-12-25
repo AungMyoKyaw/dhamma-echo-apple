@@ -4,6 +4,9 @@ import Observation
 #if canImport(WatchConnectivity)
 import WatchConnectivity
 #endif
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 
 /// Coordinates iPhone ↔ Apple Watch state snapshots, offline MP3 file transfers,
 /// resume position updates, and remote playback controls.
@@ -20,8 +23,10 @@ public final class WatchConnectivityManager: NSObject {
     public private(set) var localWatchTracks: [WatchTrackMetadata] = []
     public private(set) var lastStatusMessage: String?
 
+    private var localResumes: [Int64: ResumeEntry] = [:]
     private var onRemoteResumeReceived: (@MainActor (ResumeEntry) async -> Void)?
     private var onRemoteCommandReceived: (@MainActor (WatchRemoteCommand, Int64?) async -> Void)?
+    private var onTransferStatusChanged: (@MainActor (String) -> Void)?
 
     public override init() {
         super.init()
@@ -31,10 +36,12 @@ public final class WatchConnectivityManager: NSObject {
 
     public func configureHandlers(
         onRemoteResumeReceived: @escaping @MainActor (ResumeEntry) async -> Void,
-        onRemoteCommandReceived: @escaping @MainActor (WatchRemoteCommand, Int64?) async -> Void
+        onRemoteCommandReceived: @escaping @MainActor (WatchRemoteCommand, Int64?) async -> Void,
+        onTransferStatusChanged: (@MainActor (String) -> Void)? = nil
     ) {
         self.onRemoteResumeReceived = onRemoteResumeReceived
         self.onRemoteCommandReceived = onRemoteCommandReceived
+        self.onTransferStatusChanged = onTransferStatusChanged
     }
 
     public func localOfflineURL(forTalkId talkId: Int64) -> URL? {
@@ -106,9 +113,24 @@ public final class WatchConnectivityManager: NSObject {
         #endif
     }
 
-    // MARK: - Watch -> iPhone Operations
+    // MARK: - Watch -> iPhone Operations & Offline Resume
+
+    public func recordLocalResume(_ entry: ResumeEntry) {
+        if let existing = localResumes[entry.talkId],
+           existing.updatedAt > entry.updatedAt || (existing.updatedAt == entry.updatedAt && existing.position >= entry.position) {
+            return
+        }
+        localResumes[entry.talkId] = entry
+        persistLocalResumes()
+        localWatchTracks = localWatchTracks.map { applyResume(entry, to: $0) }
+        syncedSnapshot = applyResumes(to: syncedSnapshot)
+        persistLocalWatchManifest()
+        persistSnapshot(syncedSnapshot)
+        writeWidgetSnapshot(from: syncedSnapshot)
+    }
 
     public func sendResumeToPhone(_ entry: ResumeEntry) {
+        recordLocalResume(entry)
         #if os(watchOS) && canImport(WatchConnectivity)
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
@@ -157,16 +179,26 @@ public final class WatchConnectivityManager: NSObject {
         Task { [weak self] in
             while transfer.isTransferring {
                 try? await Task.sleep(for: .milliseconds(250))
-                guard let self else { return }
+                guard let self, self.activeTransferProgress[talkId] != nil else { return }
                 self.activeTransferProgress[talkId] = max(0.05, transfer.progress.fractionCompleted)
             }
-            guard let self else { return }
-            self.activeTransferProgress[talkId] = nil
-            self.transferredTalkIDs.insert(talkId)
-            self.lastStatusMessage = "Sent to Apple Watch."
         }
     }
     #endif
+
+    public func handleFileTransferCompletion(talkId: Int64, error: (any Error)?) {
+        activeTransferProgress[talkId] = nil
+        if let error {
+            let message = "Watch transfer failed: \(error.localizedDescription)"
+            lastStatusMessage = message
+            onTransferStatusChanged?(message)
+        } else {
+            transferredTalkIDs.insert(talkId)
+            let message = "Sent to Apple Watch."
+            lastStatusMessage = message
+            onTransferStatusChanged?(message)
+        }
+    }
 
     private func watchAudioDirectory() -> URL {
         let dir = AppStoragePaths.sharedContainerDirectory().appendingPathComponent("WatchAudio", isDirectory: true)
@@ -178,14 +210,27 @@ public final class WatchConnectivityManager: NSObject {
         watchAudioDirectory().appendingPathComponent("manifest.json")
     }
 
+    private func watchResumesURL() -> URL {
+        watchAudioDirectory().appendingPathComponent("watch-resumes.json")
+    }
+
     private func loadPersistedWatchState() {
+        if let data = try? Data(contentsOf: watchResumesURL()),
+           let decoded = try? JSONDecoder().decode([Int64: ResumeEntry].self, from: data) {
+            localResumes = decoded
+        }
         if let data = try? Data(contentsOf: AppStoragePaths.watchSnapshotURL()),
            let decoded = try? JSONDecoder().decode(WatchLibrarySnapshot.self, from: data) {
-            syncedSnapshot = decoded
+            syncedSnapshot = applyResumes(to: decoded)
         }
         if let data = try? Data(contentsOf: watchManifestURL()),
            let decoded = try? JSONDecoder().decode([WatchTrackMetadata].self, from: data) {
-            localWatchTracks = decoded.filter { localOfflineURL(forTalkId: $0.id) != nil }
+            localWatchTracks = decoded
+                .filter { localOfflineURL(forTalkId: $0.id) != nil }
+                .map { track in
+                    guard let resume = localResumes[track.id] else { return track }
+                    return applyResume(resume, to: track)
+                }
             transferredTalkIDs = Set(localWatchTracks.map(\.id))
         }
     }
@@ -202,14 +247,73 @@ public final class WatchConnectivityManager: NSObject {
         }
     }
 
-    fileprivate func handleIncomingPayload(_ payload: [String: Any]) async {
+    private func persistLocalResumes() {
+        if let data = try? JSONEncoder().encode(localResumes) {
+            try? data.write(to: watchResumesURL(), options: .atomic)
+        }
+    }
+
+    private func applyResume(_ resume: ResumeEntry, to track: WatchTrackMetadata) -> WatchTrackMetadata {
+        guard resume.talkId == track.id, resume.updatedAt >= track.updatedAt else { return track }
+        return WatchTrackMetadata(
+            id: track.id,
+            title: track.title,
+            teacherName: track.teacherName,
+            format: track.format,
+            durationText: track.durationText,
+            streamURLString: track.streamURLString,
+            resumePosition: resume.position,
+            resumeDuration: resume.duration,
+            updatedAt: resume.updatedAt
+        )
+    }
+
+    private func applyResumes(to snapshot: WatchLibrarySnapshot) -> WatchLibrarySnapshot {
+        guard !localResumes.isEmpty else { return snapshot }
+        let merge: (WatchTrackMetadata) -> WatchTrackMetadata = { track in
+            guard let resume = self.localResumes[track.id] else { return track }
+            return self.applyResume(resume, to: track)
+        }
+        return WatchLibrarySnapshot(
+            generatedAt: snapshot.generatedAt,
+            currentTalk: snapshot.currentTalk.map(merge),
+            recent: snapshot.recent.map(merge),
+            favorites: snapshot.favorites.map(merge),
+            queue: snapshot.queue.map(merge),
+            isPhonePlaying: snapshot.isPhonePlaying
+        )
+    }
+
+    private func writeWidgetSnapshot(from snapshot: WatchLibrarySnapshot) {
+        guard let target = snapshot.currentTalk ?? snapshot.recent.first else { return }
+        let widgetSnap = WidgetResumeSnapshot(
+            talkId: target.id,
+            title: target.title,
+            teacherName: target.teacherName,
+            position: target.resumePosition,
+            duration: target.resumeDuration,
+            isPlaying: snapshot.isPhonePlaying,
+            updatedAt: Date()
+        )
+        if let data = try? JSONEncoder().encode(widgetSnap) {
+            try? data.write(to: AppStoragePaths.widgetSnapshotURL(), options: .atomic)
+            #if canImport(WidgetKit)
+            WidgetCenter.shared.reloadAllTimelines()
+            #endif
+        }
+    }
+
+    public func handleIncomingPayload(_ payload: [String: Any]) async {
         if let snapshotData = payload["librarySnapshot"] as? Data,
            let snapshot = try? JSONDecoder().decode(WatchLibrarySnapshot.self, from: snapshotData) {
-            syncedSnapshot = snapshot
-            persistSnapshot(snapshot)
+            let merged = applyResumes(to: snapshot)
+            syncedSnapshot = merged
+            persistSnapshot(merged)
+            writeWidgetSnapshot(from: merged)
         }
         if let resumeData = payload["resumeUpdate"] as? Data,
            let entry = try? JSONDecoder().decode(ResumeEntry.self, from: resumeData) {
+            recordLocalResume(entry)
             await onRemoteResumeReceived?(entry)
         }
         if let commandRaw = payload["remoteCommand"] as? String,
@@ -321,6 +425,17 @@ extension WatchConnectivityManager: WCSessionDelegate {
             if let metaData {
                 self.handleReceivedFile(at: tempCopy, metadata: ["trackMetadata": metaData])
             }
+        }
+    }
+
+    nonisolated public func session(
+        _ session: WCSession,
+        didFinish fileTransfer: WCSessionFileTransfer,
+        error: (any Error)?
+    ) {
+        guard let talkId = fileTransfer.file.metadata?["talkId"] as? Int64 else { return }
+        Task { @MainActor in
+            self.handleFileTransferCompletion(talkId: talkId, error: error)
         }
     }
 }

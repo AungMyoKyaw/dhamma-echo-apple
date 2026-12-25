@@ -1,13 +1,81 @@
 import DhammaCore
 import SwiftUI
+#if os(macOS)
+import AppKit
+#elseif os(iOS)
+import UIKit
+#endif
 
 enum MobileSettingsRoute: Hashable {
     case main
 }
 
+#if os(iOS)
+final class DhammaEchoAppDelegate: NSObject, UIApplicationDelegate {
+    var downloadManager: DownloadManager?
+
+    func application(
+        _ application: UIApplication,
+        handleEventsForBackgroundURLSession identifier: String,
+        completionHandler: @escaping () -> Void
+    ) {
+        guard identifier == DownloadManager.backgroundSessionIdentifier else {
+            completionHandler()
+            return
+        }
+        Task { @MainActor [weak self] in
+            if let manager = self?.downloadManager {
+                manager.backgroundCompletionHandler = completionHandler
+            } else {
+                completionHandler()
+            }
+        }
+    }
+}
+#endif
+
+#if os(macOS)
+@MainActor
+final class SpacebarShortcutMonitor {
+    private var monitor: Any?
+
+    func start(onToggle: @escaping @MainActor () -> Void) {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let blockedMods: NSEvent.ModifierFlags = [.command, .option, .control, .shift]
+            guard event.keyCode == 49,
+                  event.modifierFlags.isDisjoint(with: blockedMods) else {
+                return event
+            }
+            if let responder = NSApp.keyWindow?.firstResponder,
+               responder is NSText || responder is NSTextView || responder is NSTextField {
+                return event
+            }
+            MainActor.assumeIsolated {
+                onToggle()
+            }
+            return nil
+        }
+    }
+
+    func stop() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+    }
+}
+#endif
+
 @main
 struct DhammaEchoApp: App {
     @State private var model: AppModel
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(DhammaEchoAppDelegate.self) private var appDelegate
+    #endif
+    #if os(macOS)
+    @State private var spaceMonitor = SpacebarShortcutMonitor()
+    #endif
 
     init() {
         #if os(macOS) && DEBUG
@@ -21,15 +89,26 @@ struct DhammaEchoApp: App {
             RootShellView(model: model)
                 .preferredColorScheme(model.userState.settings.theme.preferredColorScheme)
                 .task {
+                    #if os(iOS)
+                    appDelegate.downloadManager = model.downloadManager
+                    #endif
+                    #if os(macOS)
+                    spaceMonitor.start {
+                        model.resumeLastTalk()
+                    }
+                    #endif
                     await model.bootstrap()
                     #if os(macOS) && DEBUG
                     await ScenarioMacCapturer.captureAndExitIfNeeded(model: model)
                     #endif
                 }
+                #if os(macOS)
+                .onDisappear {
+                    spaceMonitor.stop()
+                }
+                #endif
                 .onOpenURL { url in
-                    if url.scheme == "dhammaecho" && url.host == "resume" {
-                        model.resumeLastTalk()
-                    }
+                    model.handleDeepLink(url)
                 }
         }
         #if os(macOS)
@@ -40,7 +119,6 @@ struct DhammaEchoApp: App {
                     .keyboardShortcut("k", modifiers: .command)
                 Divider()
                 Button(model.playback.isPlaying ? "Pause" : "Play") { model.resumeLastTalk() }
-                    .keyboardShortcut(.space, modifiers: [])
                 Button("Skip Backward 15s") { model.playback.skip(by: -15) }
                     .keyboardShortcut(.leftArrow, modifiers: .command)
                 Button("Skip Forward 15s") { model.playback.skip(by: 15) }

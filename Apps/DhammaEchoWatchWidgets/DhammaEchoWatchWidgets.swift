@@ -33,10 +33,24 @@ struct ResumeTimelineProvider: TimelineProvider {
     }
 
     private func loadSnapshot() -> WidgetResumeSnapshot? {
-        guard let data = try? Data(contentsOf: AppStoragePaths.widgetSnapshotURL()) else {
+        if let data = try? Data(contentsOf: AppStoragePaths.widgetSnapshotURL()),
+           let snapshot = try? JSONDecoder().decode(WidgetResumeSnapshot.self, from: data) {
+            return snapshot
+        }
+        guard let watchData = try? Data(contentsOf: AppStoragePaths.watchSnapshotURL()),
+              let watchSnap = try? JSONDecoder().decode(WatchLibrarySnapshot.self, from: watchData),
+              let track = watchSnap.currentTalk ?? watchSnap.recent.first else {
             return nil
         }
-        return try? JSONDecoder().decode(WidgetResumeSnapshot.self, from: data)
+        return WidgetResumeSnapshot(
+            talkId: track.id,
+            title: track.title,
+            teacherName: track.teacherName,
+            position: track.resumePosition,
+            duration: track.resumeDuration,
+            isPlaying: watchSnap.isPhonePlaying,
+            updatedAt: Date()
+        )
     }
 }
 

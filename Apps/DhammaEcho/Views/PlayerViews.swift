@@ -371,17 +371,21 @@ struct MacPlayerBarView: View {
                     get: { Double(playback.isMuted ? 0 : playback.volume) },
                     set: { val in
                         playback.setVolume(Float(val))
-                        model.updateSettings {
-                            $0.volume = Float(val)
-                            $0.muted = val == 0
-                        }
                     }
                 ),
                 range: 0...1,
                 trackHeight: 4,
                 thumbSize: 10,
                 accessibilityLabelText: "Volume"
-            )
+            ) { editing in
+                if !editing {
+                    let finalVolume = playback.volume
+                    model.updateSettings {
+                        $0.volume = finalVolume
+                        $0.muted = finalVolume == 0
+                    }
+                }
+            }
             .frame(width: 74)
         }
     }

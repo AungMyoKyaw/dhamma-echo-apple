@@ -289,6 +289,32 @@ struct CollectionDetailView: View {
                                 Label("Add All to Queue", systemImage: "text.append")
                             }
                             .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+
+                            let isBatchDownloading = model.downloadManager.isDownloadingAny(in: detail.tracks)
+                            Button {
+                                if isBatchDownloading {
+                                    for track in detail.tracks {
+                                        model.downloadManager.cancelDownload(talkId: track.id)
+                                    }
+                                    model.showToast("Cancelled collection downloads.")
+                                } else {
+                                    let count = model.downloadManager.downloadCollection(
+                                        detail.tracks,
+                                        existingDownloads: model.userState.downloads
+                                    )
+                                    model.showToast(
+                                        count > 0
+                                            ? "Downloading \(count) talks for offline listening…"
+                                            : "Collection already downloaded."
+                                    )
+                                }
+                            } label: {
+                                Label(
+                                    isBatchDownloading ? "Cancel Downloads" : "Download Collection",
+                                    systemImage: isBatchDownloading ? "xmark.circle" : "arrow.down.circle"
+                                )
+                            }
+                            .buttonStyle(BaganSecondaryButtonStyle(compact: true))
                         }
                         .padding(.top, 2)
                     }

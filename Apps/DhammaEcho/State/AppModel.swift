@@ -217,18 +217,6 @@ public final class AppModel {
         }
     }
 
-    // MARK: - Navigation Helpers
-
-    public func openExplore(kind: MediaKind = .all) {
-        pendingExploreKind = kind
-        selectedRoute = .explore
-    }
-
-    public func openLibrary(segment: LibrarySegment) {
-        pendingLibrarySegment = segment
-        selectedRoute = .library
-    }
-
     // MARK: - Playback & Queue
 
     public func toggleOrPlay(talk: Talk) {
@@ -553,7 +541,9 @@ public final class AppModel {
                 guard let self else { return }
                 try? await self.stateStore.saveResume(entry, recordPendingSync: true)
                 await self.refreshUserState()
-                await self.syncManager.schedulePendingChanges()
+                if !self.isUsingFallbackMemoryStore {
+                    await self.syncManager.schedulePendingChanges()
+                }
             },
             onRemoteCommandReceived: { [weak self] command, talkId in
                 guard let self else { return }
@@ -572,6 +562,9 @@ public final class AppModel {
                     }
                 }
                 self.pushWatchSnapshot()
+            },
+            onTransferStatusChanged: { [weak self] message in
+                self?.showToast(message)
             }
         )
     }

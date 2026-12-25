@@ -6,6 +6,8 @@ public enum DownloadError: Error, LocalizedError, Sendable {
     case unapprovedURL
     case httpStatus(Int)
     case emptyFile
+    case cancelled
+    case transport(String)
 
     public var errorDescription: String? {
         switch self {
@@ -17,35 +19,66 @@ public enum DownloadError: Error, LocalizedError, Sendable {
             "Download failed with HTTP status \(code)."
         case .emptyFile:
             "Downloaded file was empty."
+        case .cancelled:
+            "Download cancelled."
+        case let .transport(message):
+            message
         }
     }
 }
 
 /// Host-allowlisted HTTPS downloader for offline MP3 talks and PDF eBooks.
-/// Uses atomic `.part` staging and automatic `www.dhammadownload.com` / apex retry.
+/// Streams downloads off the main thread via `URLSessionDownloadDelegate` with atomic `.part` staging,
+/// automatic `www.dhammadownload.com` / apex fallback, and background collection batch downloads.
 @MainActor
 @Observable
 public final class DownloadManager {
+    public static let backgroundSessionIdentifier = "com.aungmyokyaw.dhammaecho.downloads"
+
     public private(set) var activeProgress: [Int64: Double] = [:]
     public private(set) var lastErrors: [Int64: String] = [:]
+    public private(set) var activeBatchTotal: Int = 0
+    public var backgroundCompletionHandler: (() -> Void)?
 
     private let store: UserStateStore
     private let downloadsDir: URL
+    private let delegate = DownloadSessionDelegate()
     private let session: URLSession
-    private var activeTasks: [Int64: Task<Void, Never>] = [:]
+    private var activeTasks: [Int64: URLSessionDownloadTask] = [:]
     private var onDownloadsChanged: (@MainActor () async -> Void)?
 
+    /// Initializes the downloader. Pass a custom `URLSessionConfiguration` (e.g. with a mock `URLProtocol`)
+    /// in unit tests; production uses a background `URLSessionConfiguration` on iOS/macOS when `useBackgroundSession` is true.
     public init(
         store: UserStateStore,
         downloadsDirectory: URL = AppStoragePaths.downloadsDirectory(),
-        session: URLSession = .shared,
+        configuration: URLSessionConfiguration? = nil,
+        useBackgroundSession: Bool = true,
         onDownloadsChanged: (@MainActor () async -> Void)? = nil
     ) {
         self.store = store
         self.downloadsDir = downloadsDirectory
-        self.session = session
         self.onDownloadsChanged = onDownloadsChanged
         try? FileManager.default.createDirectory(at: downloadsDirectory, withIntermediateDirectories: true)
+
+        let sessionConfig: URLSessionConfiguration
+        if let configuration {
+            sessionConfig = configuration
+        } else if useBackgroundSession {
+            #if os(iOS) || os(macOS)
+            let bgConfig = URLSessionConfiguration.background(withIdentifier: Self.backgroundSessionIdentifier)
+            bgConfig.isDiscretionary = false
+            bgConfig.sessionSendsLaunchEvents = true
+            sessionConfig = bgConfig
+            #else
+            sessionConfig = URLSessionConfiguration.default
+            #endif
+        } else {
+            sessionConfig = URLSessionConfiguration.default
+        }
+
+        self.session = URLSession(configuration: sessionConfig, delegate: delegate, delegateQueue: nil)
+        wireDelegateCallbacks()
     }
 
     public func setDownloadsChangedHandler(_ handler: @escaping @MainActor () async -> Void) {
@@ -64,6 +97,10 @@ public final class DownloadManager {
 
     public func isDownloading(_ talkId: Int64) -> Bool {
         activeProgress[talkId] != nil
+    }
+
+    public func isDownloadingAny(in talks: [Talk]) -> Bool {
+        talks.contains { activeProgress[$0.id] != nil }
     }
 
     public func startDownload(for talk: Talk) {
@@ -86,49 +123,60 @@ public final class DownloadManager {
         let targetURL = downloadsDir.appendingPathComponent(targetFileName)
         let partURL = downloadsDir.appendingPathComponent("\(targetFileName).part")
 
-        let task = Task { [weak self] in
-            guard let self else { return }
-            defer {
-                self.activeTasks[talk.id] = nil
-                self.activeProgress[talk.id] = nil
-            }
+        let spec = DownloadTaskSpec(
+            talkId: talk.id,
+            partURL: partURL,
+            finalURL: targetURL,
+            targetFileName: targetFileName,
+            candidates: candidates,
+            candidateIndex: 0
+        )
+        enqueueDownload(spec: spec)
+    }
 
-            var lastError: Error = DownloadError.unapprovedURL
-            for candidate in candidates {
-                if Task.isCancelled { return }
-                do {
-                    let byteCount = try await self.downloadFile(
-                        from: candidate,
-                        toPartURL: partURL,
-                        finalURL: targetURL,
-                        talkId: talk.id
-                    )
-                    let record = DownloadRecord(
-                        talkId: talk.id,
-                        fileName: targetFileName,
-                        fileSize: byteCount,
-                        createdAt: Int64(Date().timeIntervalSince1970)
-                    )
-                    try await self.store.saveDownload(record)
-                    await self.onDownloadsChanged?()
-                    return
-                } catch is CancellationError {
-                    try? FileManager.default.removeItem(at: partURL)
-                    return
-                } catch {
-                    try? FileManager.default.removeItem(at: partURL)
-                    lastError = error
-                }
+    /// Enqueues all downloadable talks in a collection that are not already downloaded or downloading.
+    /// Returns the number of newly queued downloads.
+    @discardableResult
+    public func downloadCollection(_ talks: [Talk], existingDownloads: [Int64: DownloadRecord]) -> Int {
+        var started = 0
+        for talk in talks where talk.isDownloadable {
+            if existingDownloads[talk.id] != nil && localFileURL(forTalkId: talk.id, downloads: existingDownloads) != nil {
+                continue
             }
-            self.lastErrors[talk.id] = lastError.localizedDescription
+            if activeTasks[talk.id] != nil {
+                continue
+            }
+            startDownload(for: talk)
+            if activeTasks[talk.id] != nil {
+                started += 1
+            }
         }
-        activeTasks[talk.id] = task
+        if started > 0 {
+            activeBatchTotal = activeTasks.count
+        }
+        return started
     }
 
     public func cancelDownload(talkId: Int64) {
-        activeTasks[talkId]?.cancel()
-        activeTasks[talkId] = nil
+        if let task = activeTasks.removeValue(forKey: talkId) {
+            delegate.unregister(taskIdentifier: task.taskIdentifier)
+            task.cancel()
+        }
         activeProgress[talkId] = nil
+        if activeTasks.isEmpty {
+            activeBatchTotal = 0
+        }
+    }
+
+    public func cancelAllDownloads() {
+        let tasks = activeTasks
+        activeTasks.removeAll()
+        for (_, task) in tasks {
+            delegate.unregister(taskIdentifier: task.taskIdentifier)
+            task.cancel()
+        }
+        activeProgress.removeAll()
+        activeBatchTotal = 0
     }
 
     public func removeDownload(talkId: Int64, record: DownloadRecord?) async {
@@ -152,63 +200,90 @@ public final class DownloadManager {
         }
     }
 
-    private func downloadFile(
-        from remoteURL: URL,
-        toPartURL partURL: URL,
-        finalURL: URL,
-        talkId: Int64
-    ) async throws -> Int64 {
-        let (bytes, response) = try await session.bytes(from: remoteURL)
-        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            throw DownloadError.httpStatus(http.statusCode)
+    public func finishBackgroundEventsIfNeeded() {
+        let handler = backgroundCompletionHandler
+        backgroundCompletionHandler = nil
+        handler?()
+    }
+
+    private func enqueueDownload(spec: DownloadTaskSpec) {
+        guard spec.candidateIndex < spec.candidates.count else {
+            activeTasks[spec.talkId] = nil
+            activeProgress[spec.talkId] = nil
+            lastErrors[spec.talkId] = DownloadError.unapprovedURL.localizedDescription
+            if activeTasks.isEmpty { activeBatchTotal = 0 }
+            return
         }
 
-        let expectedLength = response.expectedContentLength
-        let fm = FileManager.default
-        if fm.fileExists(atPath: partURL.path) {
-            try fm.removeItem(at: partURL)
-        }
-        fm.createFile(atPath: partURL.path, contents: nil)
-        let handle = try FileHandle(forWritingTo: partURL)
-        defer { try? handle.close() }
+        let remoteURL = spec.candidates[spec.candidateIndex]
+        let task = session.downloadTask(with: remoteURL)
+        delegate.register(spec, for: task.taskIdentifier)
+        activeTasks[spec.talkId] = task
+        task.resume()
+    }
 
-        var buffer = Data()
-        buffer.reserveCapacity(65_536)
-        var written: Int64 = 0
-        var lastReported: Double = 0
-
-        for try await byte in bytes {
-            if Task.isCancelled { throw CancellationError() }
-            buffer.append(byte)
-            if buffer.count >= 65_536 {
-                try handle.write(contentsOf: buffer)
-                written += Int64(buffer.count)
-                buffer.removeAll(keepingCapacity: true)
-                if expectedLength > 0 {
-                    let progress = min(0.99, Double(written) / Double(expectedLength))
-                    if progress - lastReported >= 0.02 {
-                        lastReported = progress
-                        activeProgress[talkId] = progress
-                    }
-                }
+    private func wireDelegateCallbacks() {
+        delegate.onProgress = { [weak self] talkId, progress in
+            Task { @MainActor [weak self] in
+                guard let self, self.activeTasks[talkId] != nil else { return }
+                self.activeProgress[talkId] = progress
             }
         }
 
-        if !buffer.isEmpty {
-            try handle.write(contentsOf: buffer)
-            written += Int64(buffer.count)
-        }
-        try handle.close()
-
-        guard written > 0 else {
-            throw DownloadError.emptyFile
+        delegate.onCompletion = { [weak self] result in
+            Task { @MainActor [weak self] in
+                await self?.handleCompletion(result)
+            }
         }
 
-        if fm.fileExists(atPath: finalURL.path) {
-            try fm.removeItem(at: finalURL)
+        delegate.onBackgroundEventsFinished = { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.finishBackgroundEventsIfNeeded()
+            }
         }
-        try fm.moveItem(at: partURL, to: finalURL)
-        activeProgress[talkId] = 1.0
-        return written
+    }
+
+    private func handleCompletion(_ result: DownloadCompletionResult) async {
+        switch result.outcome {
+        case let .success(byteCount):
+            activeTasks[result.talkId] = nil
+            activeProgress[result.talkId] = 1.0
+            let record = DownloadRecord(
+                talkId: result.talkId,
+                fileName: result.spec.targetFileName,
+                fileSize: byteCount,
+                createdAt: Int64(Date().timeIntervalSince1970)
+            )
+            try? await store.saveDownload(record)
+            activeProgress[result.talkId] = nil
+            if activeTasks.isEmpty { activeBatchTotal = 0 }
+            await onDownloadsChanged?()
+
+        case .failure(.cancelled):
+            activeTasks[result.talkId] = nil
+            activeProgress[result.talkId] = nil
+            try? FileManager.default.removeItem(at: result.spec.partURL)
+            if activeTasks.isEmpty { activeBatchTotal = 0 }
+
+        case let .failure(error):
+            try? FileManager.default.removeItem(at: result.spec.partURL)
+            let nextIndex = result.spec.candidateIndex + 1
+            if nextIndex < result.spec.candidates.count {
+                let nextSpec = DownloadTaskSpec(
+                    talkId: result.spec.talkId,
+                    partURL: result.spec.partURL,
+                    finalURL: result.spec.finalURL,
+                    targetFileName: result.spec.targetFileName,
+                    candidates: result.spec.candidates,
+                    candidateIndex: nextIndex
+                )
+                enqueueDownload(spec: nextSpec)
+            } else {
+                activeTasks[result.talkId] = nil
+                activeProgress[result.talkId] = nil
+                lastErrors[result.talkId] = error.localizedDescription
+                if activeTasks.isEmpty { activeBatchTotal = 0 }
+            }
+        }
     }
 }

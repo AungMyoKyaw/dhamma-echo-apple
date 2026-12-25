@@ -115,15 +115,15 @@ public struct Talk: Identifiable, Hashable, Codable, Sendable {
     public var isEbook: Bool { kind == .ebook }
 
     public var isPlayableNatively: Bool {
-        formatLowercased == "mp3" || formatLowercased == "mp4"
+        (formatLowercased == "mp3" || formatLowercased == "mp4") && validatedHTTPSURL != nil
     }
 
     public var isAudioPlayableNatively: Bool {
-        formatLowercased == "mp3"
+        formatLowercased == "mp3" && validatedHTTPSURL != nil
     }
 
     public var isDownloadable: Bool {
-        formatLowercased == "mp3" || formatLowercased == "pdf"
+        (formatLowercased == "mp3" || formatLowercased == "pdf") && validatedHTTPSURL != nil
     }
 
     public var validatedHTTPSURL: URL? {

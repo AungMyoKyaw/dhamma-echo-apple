@@ -21,6 +21,7 @@
 		827E5EC87C43F479076ADEFA /* Teachers in Resources */ = {isa = PBXBuildFile; fileRef = 5D09FC73F89C819160635FF6 /* Teachers */; };
 		8B0E47BB11C90DF0C935D5CA /* PlayerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A42380A5DE876F9E207C373 /* PlayerViews.swift */; };
 		8E30A77372CCA8759C437A93 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BA957400634EA014B2C537AD /* Assets.xcassets */; };
+		8E56A62E8F29BF35044CC99E /* AppModel+Actions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F884D1B2605BCD4891DA36F /* AppModel+Actions.swift */; };
 		919F14120EA195AB9617080C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E8D2102FB1731128ACA12CB0 /* Assets.xcassets */; };
 		9399077E498D2C7D8E430438 /* CollectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 776C693480083109F7399B58 /* CollectionsView.swift */; };
 		9ADB3E640F55E0DFC6A2B3DE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ABD2763354E306469538B44 /* SettingsView.swift */; };
@@ -108,6 +109,7 @@
 		89215080598AA66DE742EB15 /* TeachersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeachersView.swift; sourceTree = "<group>"; };
 		8C9E6D2D537196D007E01AC0 /* ExploreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploreView.swift; sourceTree = "<group>"; };
 		95C52708D5EC8CCFA1A81562 /* DhammaEchoWatchWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DhammaEchoWatchWidgets.swift; sourceTree = "<group>"; };
+		9F884D1B2605BCD4891DA36F /* AppModel+Actions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Actions.swift"; sourceTree = "<group>"; };
 		B1EB9D282DB0F617B1DCDDEC /* DhammaEchoWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DhammaEchoWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BA957400634EA014B2C537AD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D64164F84459BE6AD07714E4 /* CommonComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommonComponents.swift; sourceTree = "<group>"; };
@@ -227,6 +229,7 @@
 			isa = PBXGroup;
 			children = (
 				63C591B1EE6C4845CC5F2D40 /* AppModel.swift */,
+				9F884D1B2605BCD4891DA36F /* AppModel+Actions.swift */,
 			);
 			path = State;
 			sourceTree = "<group>";
@@ -466,6 +469,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8E56A62E8F29BF35044CC99E /* AppModel+Actions.swift in Sources */,
 				1C518DDB0D1B6556F1C0E28C /* AppModel.swift in Sources */,
 				D2ADD39B7E975EDD04E12FCC /* BaganSidebarView.swift in Sources */,
 				FA534E00918DCDCB00FE5929 /* BaganTheme.swift in Sources */,

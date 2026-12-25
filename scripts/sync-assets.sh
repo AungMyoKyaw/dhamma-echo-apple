@@ -14,7 +14,7 @@ cp "$SRC_DIR/resources/dhamma.db" "$ROOT_DIR/Resources/dhamma.db"
 cp "$SRC_DIR/assets/fonts/source-serif-4-latin.ttf" "$ROOT_DIR/Resources/Fonts/"
 cp "$SRC_DIR/assets/teachers/"*.jpg "$ROOT_DIR/Resources/Teachers/"
 cp "$SRC_DIR/assets/teachers/"*.png "$ROOT_DIR/Resources/Teachers/"
-sips -z 1024 1024 "$SRC_DIR/icons/app-icon.png" --out "$ROOT_DIR/Apps/DhammaEcho/Assets.xcassets/AppIcon.appiconset/AppIcon.png" >/dev/null
-sips -z 512 512 "$SRC_DIR/icons/app-icon.png" --out "$ROOT_DIR/Apps/DhammaEcho/Assets.xcassets/AppIcon.appiconset/AppIcon-512.png" >/dev/null
-cp "$ROOT_DIR/Apps/DhammaEcho/Assets.xcassets/AppIcon.appiconset/AppIcon.png" "$ROOT_DIR/Apps/DhammaEchoWatch/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
-echo "Synced dhamma.db, fonts, portraits, and icons from $SRC_DIR"
+if [ ! -d "$ROOT_DIR/Resources/AppIcon.icon" ]; then
+  echo "Warning: Resources/AppIcon.icon not found; skipping legacy icon sync" >&2
+fi
+echo "Synced dhamma.db, fonts, and portraits from $SRC_DIR"

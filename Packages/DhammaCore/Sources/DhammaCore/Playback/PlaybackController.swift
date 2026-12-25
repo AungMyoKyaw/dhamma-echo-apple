@@ -39,6 +39,9 @@ public final class PlaybackController {
     private var itemStatusObservation: NSKeyValueObservation?
     private var timeControlObservation: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
+    var interruptionObserver: NSObjectProtocol?
+    var routeChangeObserver: NSObjectProtocol?
+    var wasPlayingBeforeInterruption = false
     private var sleepTimerTask: Task<Void, Never>?
     private var lastPersistedTime: Double = -10
     private var lastPersistedTalkId: Int64?
@@ -47,12 +50,31 @@ public final class PlaybackController {
     #endif
 
     private var onPersistResume: (@MainActor (Int64, Double, Double) async -> Void)?
-    private var onAdvanceNext: (@MainActor () async -> Void)?
-    private var onAdvancePrevious: (@MainActor () async -> Void)?
+    var onAdvanceNext: (@MainActor () async -> Void)?
+    var onAdvancePrevious: (@MainActor () async -> Void)?
 
     public init() {
         configurePlayerObservers()
+        configureAudioSessionObservers()
         configureRemoteCommands()
+    }
+
+    isolated deinit {
+        sleepTimerTask?.cancel()
+        if let token = timeObserverToken {
+            avPlayer.removeTimeObserver(token)
+        }
+        itemStatusObservation?.invalidate()
+        timeControlObservation?.invalidate()
+        if let endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+        }
+        if let interruptionObserver {
+            NotificationCenter.default.removeObserver(interruptionObserver)
+        }
+        if let routeChangeObserver {
+            NotificationCenter.default.removeObserver(routeChangeObserver)
+        }
     }
 
     public func configureCallbacks(
@@ -441,124 +463,6 @@ public final class PlaybackController {
         let dur = duration
         Task { [weak self] in
             await self?.onPersistResume?(talkId, pos, dur)
-        }
-    }
-
-    private func configureAudioSessionIfNeeded() {
-        #if os(iOS) || os(watchOS)
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(.playback, mode: .spokenAudio, policy: .longFormAudio)
-            try session.setActive(true)
-        } catch {
-            // Do not crash playback if simulator audio session reports transient activation error.
-        }
-        #endif
-    }
-
-    private func configureRemoteCommands() {
-        let center = MPRemoteCommandCenter.shared()
-        center.playCommand.isEnabled = true
-        center.playCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.resume() }
-            return .success
-        }
-
-        center.pauseCommand.isEnabled = true
-        center.pauseCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.pause() }
-            return .success
-        }
-
-        center.togglePlayPauseCommand.isEnabled = true
-        center.togglePlayPauseCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.togglePlayPause() }
-            return .success
-        }
-
-        center.skipForwardCommand.isEnabled = true
-        center.skipForwardCommand.preferredIntervals = [15]
-        center.skipForwardCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.skip(by: 15) }
-            return .success
-        }
-
-        center.skipBackwardCommand.isEnabled = true
-        center.skipBackwardCommand.preferredIntervals = [15]
-        center.skipBackwardCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.skip(by: -15) }
-            return .success
-        }
-
-        center.nextTrackCommand.isEnabled = true
-        center.nextTrackCommand.addTarget { [weak self] _ in
-            Task { @MainActor in await self?.onAdvanceNext?() }
-            return .success
-        }
-
-        center.previousTrackCommand.isEnabled = true
-        center.previousTrackCommand.addTarget { [weak self] _ in
-            Task { @MainActor in await self?.onAdvancePrevious?() }
-            return .success
-        }
-
-        center.changePlaybackPositionCommand.isEnabled = true
-        center.changePlaybackPositionCommand.addTarget { [weak self] event in
-            guard let positionEvent = event as? MPChangePlaybackPositionCommandEvent else {
-                return .commandFailed
-            }
-            Task { @MainActor in self?.seek(to: positionEvent.positionTime) }
-            return .success
-        }
-
-        center.changePlaybackRateCommand.isEnabled = true
-        center.changePlaybackRateCommand.supportedPlaybackRates = PlaybackSettings.validRates.map { NSNumber(value: $0) }
-        center.changePlaybackRateCommand.addTarget { [weak self] event in
-            guard let rateEvent = event as? MPChangePlaybackRateCommandEvent else {
-                return .commandFailed
-            }
-            Task { @MainActor in self?.setPlaybackRate(rateEvent.playbackRate) }
-            return .success
-        }
-    }
-
-    private func updateNowPlayingInfo() {
-        guard let talk = currentTalk else {
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-            return
-        }
-        var info: [String: Any] = [
-            MPMediaItemPropertyTitle: talk.displayTitle,
-            MPMediaItemPropertyArtist: talk.teacherName,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(playbackRate) : 0.0,
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(playbackRate),
-        ]
-        if duration > 0 {
-            info[MPMediaItemPropertyPlaybackDuration] = duration
-        }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
-        #if os(macOS)
-        MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
-        #endif
-    }
-
-    private func writeWidgetSnapshot() {
-        guard let talk = currentTalk else { return }
-        let snapshot = WidgetResumeSnapshot(
-            talkId: talk.id,
-            title: talk.displayTitle,
-            teacherName: talk.teacherName,
-            position: currentTime,
-            duration: duration,
-            isPlaying: isPlaying,
-            updatedAt: Date()
-        )
-        if let data = try? JSONEncoder().encode(snapshot) {
-            try? data.write(to: AppStoragePaths.widgetSnapshotURL(), options: .atomic)
-            #if canImport(WidgetKit)
-            WidgetCenter.shared.reloadAllTimelines()
-            #endif
         }
     }
 }

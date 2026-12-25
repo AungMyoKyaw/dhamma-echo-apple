@@ -113,16 +113,36 @@ struct PDFReaderSheetView: View {
             isLoading = false
             return
         }
-        do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            if let doc = PDFDocument(data: data) {
-                document = doc
-            } else {
-                loadError = "Downloaded data is not a valid PDF document."
-            }
-        } catch {
-            loadError = error.localizedDescription
+
+        var candidates = talk.mediaURLCandidates
+        if !candidates.contains(url) {
+            candidates.insert(url, at: 0)
         }
+        let pdfMagic = Data("%PDF".utf8)
+        var lastMessage = "No approved HTTPS PDF URL available."
+
+        for candidate in candidates {
+            do {
+                let (data, response) = try await URLSession.shared.data(from: candidate)
+                if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                    lastMessage = "Server returned HTTP \(http.statusCode)."
+                    continue
+                }
+                guard data.prefix(4) == pdfMagic else {
+                    lastMessage = "Downloaded data is not a valid PDF document."
+                    continue
+                }
+                if let doc = PDFDocument(data: data) {
+                    document = doc
+                    isLoading = false
+                    return
+                }
+                lastMessage = "Downloaded PDF could not be decoded."
+            } catch {
+                lastMessage = error.localizedDescription
+            }
+        }
+        loadError = lastMessage
         isLoading = false
     }
 }
