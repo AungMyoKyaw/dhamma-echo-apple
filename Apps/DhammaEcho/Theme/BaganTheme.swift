@@ -43,7 +43,7 @@ public enum BaganTheme {
         scrubberTrack: Color(hex: 0xDFD9CC),
         ink: Color(hex: 0x1A1918),
         inkMuted: Color(hex: 0x57524B),
-        inkSubtle: Color(hex: 0x6E685F),
+        inkSubtle: Color(hex: 0x69635A),
         lacquer: Color(hex: 0x9E3D20),
         lacquerStrong: Color(hex: 0x7E2E16),
         lacquerSoft: Color(hex: 0xF5E4DC),
@@ -65,7 +65,7 @@ public enum BaganTheme {
         scrubberTrack: Color(hex: 0x3A342D),
         ink: Color(hex: 0xF3EFE8),
         inkMuted: Color(hex: 0xB2AA9E),
-        inkSubtle: Color(hex: 0x968E82),
+        inkSubtle: Color(hex: 0x9B9387),
         lacquer: Color(hex: 0xE38A6B),
         lacquerStrong: Color(hex: 0xF0A58B),
         lacquerSoft: Color(hex: 0x3A241C),
@@ -203,6 +203,13 @@ public extension Color {
         let green = Double((hex >> 8) & 0xFF) / 255.0
         let blue = Double(hex & 0xFF) / 255.0
         self.init(.sRGB, red: red, green: green, blue: blue, opacity: opacity)
+    }
+}
+
+public extension View {
+    /// Adds vertical headroom so stacked Myanmar Unicode consonants and vowel marks never clip on single-line labels.
+    func myanmarScriptSafeLine() -> some View {
+        padding(.vertical, 1.5)
     }
 }
 

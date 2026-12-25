@@ -5,6 +5,7 @@ struct NowPlayingSheetView: View {
     @Bindable var model: AppModel
     @State private var isScrubbing = false
     @State private var scrubPosition: Double = 0
+    @State private var showStudySheet = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
@@ -79,6 +80,24 @@ struct NowPlayingSheetView: View {
         #elseif os(macOS)
         .frame(minWidth: 480, minHeight: 580)
         #endif
+        .sheet(isPresented: $showStudySheet) {
+            NavigationStack {
+                ScrollView {
+                    TranscriptGlossaryView(talk: model.playback.currentTalk, model: model)
+                        .padding(18)
+                }
+                .background(palette.paper)
+                .navigationTitle("Study Aids")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showStudySheet = false }
+                    }
+                }
+            }
+            #if os(macOS)
+            .frame(minWidth: 460, minHeight: 460)
+            #endif
+        }
         .onAppear {
             scrubPosition = playback.currentTime
         }
@@ -101,7 +120,7 @@ struct NowPlayingSheetView: View {
                 )
             } else {
                 Image(systemName: "waveform")
-                    .font(.system(size: 44, weight: .light))
+                    .font(.largeTitle)
                     .foregroundStyle(palette.gold)
             }
         }
@@ -157,17 +176,36 @@ struct NowPlayingSheetView: View {
                 trackHeight: 5,
                 thumbSize: 14,
                 alwaysShowThumb: true,
-                accessibilityLabelText: "Playback position"
-            ) { editing in
-                isScrubbing = editing
-                if !editing {
-                    playback.seek(to: scrubPosition)
+                accessibilityLabelText: "Playback position",
+                accessibilityStep: 15,
+                valueFormatter: { pos in
+                    if playback.duration > 0 {
+                        return "\(DhammaFormatting.formatDuration(pos)) of \(DhammaFormatting.formatDuration(playback.duration))"
+                    }
+                    return DhammaFormatting.formatDuration(pos)
+                },
+                onEditingChanged: { editing in
+                    isScrubbing = editing
+                    if !editing {
+                        playback.seek(to: scrubPosition)
+                    }
                 }
-            }
+            )
 
             HStack {
                 Text(DhammaFormatting.formatDuration(elapsed))
                 Spacer()
+                if let undoTarget = playback.undoSeekTarget {
+                    Button {
+                        playback.undoLastSeek()
+                    } label: {
+                        Label("Undo seek (\(DhammaFormatting.formatDuration(undoTarget)))", systemImage: "arrow.uturn.backward")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(palette.lacquer)
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                }
                 Text(playback.duration > 0 ? "-\(DhammaFormatting.formatDuration(remaining))" : "--:--")
             }
             .font(.caption.monospacedDigit())
@@ -256,7 +294,11 @@ struct NowPlayingSheetView: View {
 
             Menu {
                 ForEach(SleepTimerOption.presets) { option in
-                    Button(option.label) { playback.setSleepTimer(option) }
+                    Button(option.label(for: model.currentLocale)) { playback.setSleepTimer(option) }
+                }
+                if playback.sleepTimerRemaining != nil {
+                    Divider()
+                    Button("+15 min") { playback.extendSleepTimer(byMinutes: 15) }
                 }
             } label: {
                 Label(sleepTimerBadgeText, systemImage: playback.sleepTimerOption == .off ? "moon" : "moon.fill")
@@ -271,7 +313,7 @@ struct NowPlayingSheetView: View {
             }
 
             AirPlayRoutePickerView()
-                .frame(width: 36, height: 36)
+                .frame(minWidth: 44, minHeight: 44)
                 .background(palette.surfaceSoft, in: Circle())
         }
     }
@@ -280,61 +322,85 @@ struct NowPlayingSheetView: View {
         let isFav = model.isFavorite(talk.id)
         let downloadProgress = model.downloadManager.activeProgress[talk.id]
 
-        return HStack(spacing: 10) {
-            Button {
-                model.toggleFavorite(talkId: talk.id)
-            } label: {
-                Label(
-                    isFav ? "Favorited" : "Favorite",
-                    systemImage: isFav ? "heart.fill" : "heart"
-                )
-            }
-            .buttonStyle(BaganSecondaryButtonStyle(compact: true))
-            .foregroundStyle(isFav ? palette.lacquer : palette.ink)
-
-            if talk.isDownloadable {
-                let downloaded = model.userState.downloads[talk.id] != nil
-                if let progress = downloadProgress {
-                    HStack(spacing: 6) {
-                        ProgressView(value: progress)
-                            .progressViewStyle(.circular)
-                            .controlSize(.small)
-                            .tint(palette.sage)
-                        Text("\(Int(progress * 100))%")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(palette.sage)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(palette.sageSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                } else {
-                    Button {
-                        if let rec = model.userState.downloads[talk.id] {
-                            Task { await model.downloadManager.removeDownload(talkId: talk.id, record: rec) }
-                        } else {
-                            model.downloadManager.startDownload(for: talk)
-                        }
-                    } label: {
-                        Label(
-                            downloaded ? "Offline" : "Download",
-                            systemImage: downloaded ? "checkmark.circle.fill" : "arrow.down.circle"
-                        )
-                    }
-                    .buttonStyle(BaganSecondaryButtonStyle(compact: true))
-                    .foregroundStyle(downloaded ? palette.sage : palette.ink)
-                }
-            }
-
-            #if os(iOS)
-            if talk.formatLowercased == "mp3" {
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
                 Button {
-                    model.sendToWatch(talk: talk)
+                    model.toggleFavorite(talkId: talk.id)
                 } label: {
-                    Label("Watch", systemImage: "applewatch")
+                    Label(
+                        isFav ? "Favorited" : "Favorite",
+                        systemImage: isFav ? "heart.fill" : "heart"
+                    )
                 }
                 .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+                .foregroundStyle(isFav ? palette.lacquer : palette.ink)
+
+                Button {
+                    showStudySheet = true
+                } label: {
+                    Label("Study", systemImage: "text.book.closed")
+                }
+                .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+
+                Button {
+                    model.isMeditationPresented = true
+                } label: {
+                    Label("Sit", systemImage: "bell")
+                }
+                .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+
+                if let shareURL = model.downloadManager.localFileURL(forTalkId: talk.id, downloads: model.userState.downloads)
+                    ?? talk.validatedHTTPSURL {
+                    ShareLink(item: shareURL, subject: Text(talk.displayTitle), message: Text(talk.teacherName)) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+                }
+
+                if talk.isDownloadable {
+                    let downloaded = model.downloadManager.localFileURL(forTalkId: talk.id, downloads: model.userState.downloads) != nil
+                    if let progress = downloadProgress {
+                        HStack(spacing: 6) {
+                            ProgressView(value: progress)
+                                .progressViewStyle(.circular)
+                                .controlSize(.small)
+                                .tint(palette.sage)
+                            Text("\(Int(progress * 100))%")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(palette.sage)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(palette.sageSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    } else {
+                        Button {
+                            if let rec = model.userState.downloads[talk.id] {
+                                Task { await model.downloadManager.removeDownload(talkId: talk.id, record: rec) }
+                            } else {
+                                model.downloadManager.startDownload(for: talk)
+                            }
+                        } label: {
+                            Label(
+                                downloaded ? "Offline" : "Download",
+                                systemImage: downloaded ? "checkmark.circle.fill" : "arrow.down.circle"
+                            )
+                        }
+                        .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+                        .foregroundStyle(downloaded ? palette.sage : palette.ink)
+                    }
+                }
+
+                #if os(iOS)
+                if talk.formatLowercased == "mp3" {
+                    Button {
+                        model.sendToWatch(talk: talk)
+                    } label: {
+                        Label("Watch", systemImage: "applewatch")
+                    }
+                    .buttonStyle(BaganSecondaryButtonStyle(compact: true))
+                }
+                #endif
             }
-            #endif
         }
     }
 
@@ -342,6 +408,6 @@ struct NowPlayingSheetView: View {
         if let remaining = model.playback.sleepTimerRemaining {
             return DhammaFormatting.formatDuration(remaining)
         }
-        return model.playback.sleepTimerOption.label
+        return model.playback.sleepTimerOption.label(for: model.currentLocale)
     }
 }

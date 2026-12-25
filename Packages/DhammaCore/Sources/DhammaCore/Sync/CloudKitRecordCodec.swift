@@ -74,6 +74,21 @@ public enum CloudKitRecordCodec {
             let serverCreated = (serverRecord["createdAt"] as? Int64) ?? 0
             return local.createdAt > serverCreated
 
+        case .completed:
+            guard let talkId = Int64(key),
+                  let local = try? await store.completedEntry(talkId: talkId) else {
+                return false
+            }
+            let serverCompleted = (serverRecord["completedAt"] as? Int64) ?? 0
+            return local.completedAt > serverCompleted
+
+        case .meditation:
+            guard let local = try? await store.meditationSession(id: key) else {
+                return false
+            }
+            let serverCompleted = (serverRecord["completedAt"] as? Int64) ?? 0
+            return local.completedAt > serverCompleted
+
         case .queue:
             let localUpdated = (try? await store.queueUpdatedAt()) ?? 0
             let serverUpdated = (serverRecord["updatedAt"] as? Int64) ?? 0

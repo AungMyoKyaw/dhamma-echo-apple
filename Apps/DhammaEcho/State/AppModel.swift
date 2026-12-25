@@ -5,6 +5,7 @@ import SwiftUI
 
 public enum LibrarySegment: String, CaseIterable, Hashable, Identifiable {
     case favorites = "Favorites"
+    case bookmarks = "Bookmarks"
     case history = "History"
     case downloads = "Downloads"
     case queue = "Queue"
@@ -33,6 +34,10 @@ public enum AppRoute: String, CaseIterable, Hashable, Identifiable {
         }
     }
 
+    public var localizedTitle: LocalizedStringKey {
+        LocalizedStringKey(title)
+    }
+
     public var systemImage: String {
         switch self {
         case .home: "house"
@@ -48,6 +53,8 @@ public enum AppRoute: String, CaseIterable, Hashable, Identifiable {
 @MainActor
 @Observable
 public final class AppModel {
+    public static let shared = AppModel()
+
     public let catalogue: CatalogueStore?
     public let stateStore: UserStateStore
     public let isUsingFallbackMemoryStore: Bool
@@ -55,10 +62,14 @@ public final class AppModel {
     public let downloadManager: DownloadManager
     public let playback: PlaybackController
     public let watchBridge: WatchConnectivityManager
+    public let meditation = MeditationController()
+    public let transcriptManager = TranscriptManager()
 
     public var selectedRoute: AppRoute = .home
     public var pendingExploreKind: MediaKind?
     public var pendingLibrarySegment: LibrarySegment?
+    public var pendingTeacherDestination: Teacher?
+    public var pendingCollectionDestination: CollectionSummary?
     public var summary: CatalogueSummary = .empty
     public var featuredTeachers: [Teacher] = []
     public var categories: [CategoryItem] = []
@@ -68,15 +79,22 @@ public final class AppModel {
     public var favoriteTalks: [Talk] = []
     public var queueTalks: [Talk] = []
     public var downloadedTalks: [Talk] = []
+    public var bookmarkedTalks: [Int64: Talk] = [:]
 
     public var isQuickJumpPresented = false
     public var isNowPlayingPresented = false
     public var isQueuePresented = false
     public var isVideoPresented = false
+    public var isMeditationPresented = false
+    public var isInspectorPresented = false
+    public var showMenuBarExtra = true
     public var activePDFTalk: Talk?
     public var activePDFURL: URL?
     public var toastMessage: String?
     public var bootstrapError: String?
+
+    var lastCloudSyncScheduleDate: Date = .distantPast
+    var pdfSaveTask: Task<Void, Never>?
 
     #if DEBUG
     public var scenarioExploreSearch = ""
@@ -84,10 +102,12 @@ public final class AppModel {
     public var scenarioExplorePlayableOnly = false
     public var scenarioTeachersFeaturedOnly = false
     public var scenarioQuickJumpQuery = ""
-    public var scenarioTeacherDestination: Teacher?
-    public var scenarioCollectionDestination: CollectionSummary?
     public var scenarioOpenMobileSettings = false
     #endif
+
+    public var currentLocale: Locale {
+        userState.settings.appLanguage.locale
+    }
 
     public init() {
         BaganTheme.registerBundledFonts()
@@ -100,56 +120,31 @@ public final class AppModel {
             self.bootstrapError = "Could not open bundled dhamma.db catalogue."
         }
 
-        let openedState: UserStateStore
-        let fallbackActive: Bool
-        let customDownloadsDir: URL?
+        let isScenario: Bool
         #if DEBUG
-        if ScenarioRunner.currentScenarioID != nil {
-            if let memoryStore = UserStateStore.openFallbackInMemory() {
-                openedState = memoryStore
-            } else {
-                fatalError("Unable to initialize SQLite in-memory store for scenario runner.")
-            }
-            fallbackActive = true
-            customDownloadsDir = FileManager.default.temporaryDirectory
-                .appendingPathComponent("DhammaEchoScenarioDownloads", isDirectory: true)
-        } else {
-            do {
-                openedState = try UserStateStore(databaseURL: AppStoragePaths.userStateDatabaseURL())
-                fallbackActive = false
-            } catch {
-                guard let memoryStore = UserStateStore.openFallbackInMemory() else {
-                    fatalError("Unable to open local or in-memory SQLite store: \(error.localizedDescription)")
-                }
-                openedState = memoryStore
-                fallbackActive = true
-                self.bootstrapError = "Could not open local state database (\(error.localizedDescription)). "
-                    + "Running in temporary memory mode; iCloud sync is paused to protect your library."
-            }
-            customDownloadsDir = nil
+        isScenario = ScenarioRunner.currentScenarioID != nil
+        if isScenario {
+            self.showMenuBarExtra = false
         }
         #else
-        do {
-            openedState = try UserStateStore(databaseURL: AppStoragePaths.userStateDatabaseURL())
-            fallbackActive = false
-        } catch {
-            guard let memoryStore = UserStateStore.openFallbackInMemory() else {
-                fatalError("Unable to open local or in-memory SQLite store: \(error.localizedDescription)")
-            }
-            openedState = memoryStore
-            fallbackActive = true
-            self.bootstrapError = "Could not open local state database (\(error.localizedDescription)). "
-                + "Running in temporary memory mode; iCloud sync is paused to protect your library."
-        }
-        customDownloadsDir = nil
+        isScenario = false
         #endif
-        self.stateStore = openedState
-        self.isUsingFallbackMemoryStore = fallbackActive
-        self.syncManager = CloudKitSyncManager(store: openedState)
-        if let customDownloadsDir {
-            self.downloadManager = DownloadManager(store: openedState, downloadsDirectory: customDownloadsDir)
+
+        let opened = Self.openStateStoreWithFallback(isScenario: isScenario)
+        self.stateStore = opened.store
+        self.isUsingFallbackMemoryStore = opened.isFallback
+        if let err = opened.errorMessage {
+            self.bootstrapError = err
+        }
+        self.syncManager = CloudKitSyncManager(store: opened.store)
+        if let customDownloadsDir = opened.downloadsDir {
+            self.downloadManager = DownloadManager(
+                store: opened.store,
+                downloadsDirectory: customDownloadsDir,
+                useBackgroundSession: false
+            )
         } else {
-            self.downloadManager = DownloadManager(store: openedState)
+            self.downloadManager = DownloadManager(store: opened.store)
         }
         self.playback = PlaybackController()
         self.watchBridge = WatchConnectivityManager()
@@ -165,6 +160,7 @@ public final class AppModel {
             return
         }
         #endif
+        await downloadManager.reconcileStorage()
         await refreshUserState()
         playback.applySettings(userState.settings)
         if isUsingFallbackMemoryStore {
@@ -172,15 +168,18 @@ public final class AppModel {
         } else {
             await syncManager.configure(enabled: userState.settings.iCloudSyncEnabled)
         }
+        writeFeaturedWidgetSnapshot()
         pushWatchSnapshot()
+        registerWidgetActionObserver()
     }
 
     public func refreshCatalogueOverview() async {
         guard let catalogue else { return }
+        let playableOnly = !userState.settings.includeArchivalFormats
         do {
             async let sum = catalogue.summary()
-            async let featured = catalogue.featuredTeachers()
-            async let cats = catalogue.categories()
+            async let featured = catalogue.featuredTeachers(playableOnly: playableOnly)
+            async let cats = catalogue.categories(playableOnly: playableOnly)
             summary = try await sum
             featuredTeachers = try await featured
             categories = try await cats
@@ -195,22 +194,26 @@ public final class AppModel {
             userState = snap
             guard let catalogue else { return }
 
-            let recentIds = Array(snap.history.prefix(20).map(\.talkId))
+            let recentIds = snap.history.map(\.talkId)
             let favIds = snap.favorites.map(\.talkId)
             let queueIds = snap.queue
             let downloadIds = snap.downloads.values
                 .sorted(by: { $0.createdAt > $1.createdAt })
                 .map(\.talkId)
+            let bookmarkTalkIds = Array(Set(snap.bookmarks.map(\.talkId)))
 
             async let recents = catalogue.talks(ids: recentIds)
             async let favs = catalogue.talks(ids: favIds)
             async let queued = catalogue.talks(ids: queueIds)
             async let downloaded = catalogue.talks(ids: downloadIds)
+            async let bookmarked = catalogue.talks(ids: bookmarkTalkIds)
 
             recentTalks = (try? await recents) ?? []
             favoriteTalks = (try? await favs) ?? []
             queueTalks = (try? await queued) ?? []
             downloadedTalks = (try? await downloaded) ?? []
+            let resolvedBookmarks = (try? await bookmarked) ?? []
+            bookmarkedTalks = Dictionary(uniqueKeysWithValues: resolvedBookmarks.map { ($0.id, $0) })
             pushWatchSnapshot()
         } catch {
             showToast("Failed to refresh library state: \(error.localizedDescription)")
@@ -245,7 +248,8 @@ public final class AppModel {
         }
 
         let localURL = downloadManager.localFileURL(forTalkId: talk.id, downloads: userState.downloads)
-        let resumePos = userState.resumes[talk.id]?.position ?? 0
+        let savedResume = userState.resumes[talk.id]
+        let resumePos = (savedResume?.isEffectivelyFinished == true) ? 0 : (savedResume?.position ?? 0)
         playback.play(talk: talk, localFileURL: localURL, resumeAt: resumePos)
 
         if talk.isVideo {
@@ -395,115 +399,7 @@ public final class AppModel {
         }
     }
 
-    // MARK: - Favorites, eBooks, Downloads, Watch, Settings
-
-    public func toggleFavorite(talkId: Int64) {
-        Task {
-            let added = (try? await stateStore.toggleFavorite(talkId: talkId)) ?? false
-            await refreshUserState()
-            await syncManager.schedulePendingChanges()
-            showToast(added ? "Saved to Favorites." : "Removed from Favorites.")
-        }
-    }
-
-    public func isFavorite(_ talkId: Int64) -> Bool {
-        userState.favoriteIDs.contains(talkId)
-    }
-
-    public func openEbook(_ talk: Talk) {
-        guard talk.formatLowercased == "pdf" else {
-            showToast("Only PDF eBooks can be opened directly in-app.")
-            return
-        }
-        if let localURL = downloadManager.localFileURL(forTalkId: talk.id, downloads: userState.downloads) {
-            activePDFTalk = talk
-            activePDFURL = localURL
-            return
-        }
-        guard let remoteURL = talk.mediaURLCandidates.first else {
-            showToast("No approved HTTPS PDF URL available.")
-            return
-        }
-        activePDFTalk = talk
-        activePDFURL = remoteURL
-    }
-
-    public func sendToWatch(talk: Talk) {
-        guard talk.formatLowercased == "mp3" else {
-            showToast("Only MP3 audio talks can be sent to Apple Watch.")
-            return
-        }
-        if let localURL = downloadManager.localFileURL(forTalkId: talk.id, downloads: userState.downloads) {
-            watchBridge.sendAudioFileToWatch(talk: talk, localFileURL: localURL)
-            showToast("Transferring to Apple Watch…")
-        } else {
-            downloadManager.startDownload(for: talk)
-            showToast("Downloading MP3 first — tap Send to Watch once finished.")
-        }
-    }
-
-    public func updateSettings(_ mutate: (inout PlaybackSettings) -> Void) {
-        var next = userState.settings
-        mutate(&next)
-        next.updatedAt = Int64(Date().timeIntervalSince1970)
-        next.sanitize()
-        playback.applySettings(next)
-
-        Task {
-            try? await stateStore.saveSettings(next)
-            await refreshUserState()
-            if !isUsingFallbackMemoryStore {
-                await syncManager.configure(enabled: next.iCloudSyncEnabled)
-                await syncManager.schedulePendingChanges()
-            }
-        }
-    }
-
-    public func clearHistory() {
-        Task {
-            try? await stateStore.clearHistory()
-            await refreshUserState()
-            await syncManager.schedulePendingChanges()
-            showToast("Listening history cleared.")
-        }
-    }
-
-    public func pushWatchSnapshot() {
-        let resumes = userState.resumes
-        let currentMeta = playback.currentTalk.map {
-            WatchTrackMetadata(
-                talk: $0,
-                resume: ResumeEntry(
-                    talkId: $0.id,
-                    position: playback.currentTime,
-                    duration: playback.duration,
-                    updatedAt: Int64(Date().timeIntervalSince1970)
-                )
-            )
-        }
-        let recentMeta = recentTalks
-            .filter(\.isAudioPlayableNatively)
-            .prefix(15)
-            .map { WatchTrackMetadata(talk: $0, resume: resumes[$0.id]) }
-        let favMeta = favoriteTalks
-            .filter(\.isAudioPlayableNatively)
-            .prefix(25)
-            .map { WatchTrackMetadata(talk: $0, resume: resumes[$0.id]) }
-        let queueMeta = queueTalks
-            .filter(\.isAudioPlayableNatively)
-            .prefix(20)
-            .map { WatchTrackMetadata(talk: $0, resume: resumes[$0.id]) }
-
-        let snapshot = WatchLibrarySnapshot(
-            generatedAt: Int64(Date().timeIntervalSince1970),
-            currentTalk: currentMeta,
-            recent: recentMeta,
-            favorites: favMeta,
-            queue: queueMeta,
-            isPhonePlaying: playback.isPlaying
-        )
-        watchBridge.pushLibrarySnapshot(snapshot)
-    }
+    // MARK: - Toast & Callbacks
 
     public func showToast(_ message: String) {
         toastMessage = message
@@ -525,24 +421,50 @@ public final class AppModel {
         }
 
         playback.configureCallbacks(
-            onPersistResume: { [weak self] talkId, position, duration in
+            onPersistResume: { [weak self] talkId, position, duration, forceSync in
                 guard let self else { return }
                 let entry = ResumeEntry(
                     talkId: talkId,
                     position: position,
                     duration: duration,
+                    pageIndex: self.userState.resumes[talkId]?.pageIndex ?? 0,
                     updatedAt: Int64(Date().timeIntervalSince1970)
                 )
                 try? await self.stateStore.saveResume(entry)
-                await self.syncManager.schedulePendingChanges()
+                let now = Date()
+                if !self.isUsingFallbackMemoryStore
+                    && (forceSync || now.timeIntervalSince(self.lastCloudSyncScheduleDate) >= 60) {
+                    self.lastCloudSyncScheduleDate = now
+                    await self.syncManager.schedulePendingChanges()
+                }
             },
             onAdvanceNext: { [weak self] in
                 await self?.advanceToNextInQueue()
             },
             onAdvancePrevious: { [weak self] in
                 await self?.advanceToPrevious()
+            },
+            onTrackCompleted: { [weak self] talkId in
+                guard let self else { return }
+                try? await self.stateStore.markTalkCompleted(talkId: talkId)
+                await self.refreshUserState()
+                if self.meditation.sitAfterTalkEnabled && !self.meditation.isRunning {
+                    self.playback.pause()
+                    self.meditation.start(talkId: talkId)
+                    self.isMeditationPresented = true
+                }
             }
         )
+
+        meditation.setCompletionHandler { [weak self] session in
+            guard let self else { return }
+            try? await self.stateStore.saveMeditationSession(session)
+            await self.refreshUserState()
+            if !self.isUsingFallbackMemoryStore {
+                await self.syncManager.schedulePendingChanges()
+            }
+            self.showToast("Sitting logged (\(session.durationSeconds / 60) min).")
+        }
 
         watchBridge.configureHandlers(
             onRemoteResumeReceived: { [weak self] entry in

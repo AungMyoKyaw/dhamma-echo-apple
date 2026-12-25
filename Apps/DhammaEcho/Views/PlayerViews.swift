@@ -1,43 +1,5 @@
-import AVKit
 import DhammaCore
 import SwiftUI
-
-#if os(macOS)
-import AppKit
-#elseif canImport(UIKit)
-import UIKit
-#endif
-
-// MARK: - AirPlay Route Picker Wrapper
-
-struct AirPlayRoutePickerView: View {
-    var body: some View {
-        AirPlayPickerRepresentable()
-            .frame(width: 26, height: 26)
-    }
-}
-
-#if os(macOS)
-private struct AirPlayPickerRepresentable: NSViewRepresentable {
-    func makeNSView(context: Context) -> AVRoutePickerView {
-        let picker = AVRoutePickerView()
-        picker.isRoutePickerButtonBordered = false
-        return picker
-    }
-
-    func updateNSView(_ nsView: AVRoutePickerView, context: Context) {}
-}
-#elseif os(iOS)
-private struct AirPlayPickerRepresentable: UIViewRepresentable {
-    func makeUIView(context: Context) -> AVRoutePickerView {
-        let picker = AVRoutePickerView()
-        picker.prioritizesVideoDevices = false
-        return picker
-    }
-
-    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
-}
-#endif
 
 // MARK: - macOS Persistent Bottom Player Bar
 
@@ -104,6 +66,7 @@ struct MacPlayerBarView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(palette.ink)
                                 .lineLimit(1)
+                                .myanmarScriptSafeLine()
                             if let error = model.playback.errorMessage {
                                 HStack(spacing: 6) {
                                     Text(error)
@@ -132,7 +95,7 @@ struct MacPlayerBarView: View {
                     model.toggleFavorite(talkId: talk.id)
                 } label: {
                     Image(systemName: model.isFavorite(talk.id) ? "heart.fill" : "heart")
-                        .font(.system(size: 14))
+                        .font(.subheadline)
                         .foregroundStyle(model.isFavorite(talk.id) ? palette.lacquer : palette.inkSubtle)
                         .frame(width: 30, height: 30)
                         .contentShape(Rectangle())
@@ -169,17 +132,17 @@ struct MacPlayerBarView: View {
                 model.updateSettings { $0.repeatMode = $0.repeatMode.next }
             } label: {
                 Image(systemName: playback.repeatMode.systemImage)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.footnote.weight(.medium))
                     .foregroundStyle(playback.repeatMode == .off ? palette.inkSubtle : palette.lacquer)
                     .frame(width: 26, height: 26)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(playback.repeatMode.label)
+            .help(playback.repeatMode.label(for: model.currentLocale))
 
             Button { playback.skip(by: -15) } label: {
                 Image(systemName: "gobackward.15")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.callout.weight(.medium))
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -198,7 +161,7 @@ struct MacPlayerBarView: View {
                             .tint(palette.onLacquer)
                     } else {
                         Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(playback.currentTalk == nil ? palette.inkSubtle : palette.onLacquer)
                             .offset(x: playback.isPlaying ? 0 : 1)
                     }
@@ -210,7 +173,7 @@ struct MacPlayerBarView: View {
 
             Button { playback.skip(by: 15) } label: {
                 Image(systemName: "goforward.15")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.callout.weight(.medium))
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -220,7 +183,7 @@ struct MacPlayerBarView: View {
 
             Button { Task { await model.advanceToNextInQueue() } } label: {
                 Image(systemName: "forward.end.fill")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.footnote.weight(.medium))
                     .foregroundStyle(model.queueTalks.isEmpty ? palette.inkSubtle.opacity(0.45) : palette.ink)
                     .frame(width: 26, height: 26)
                     .contentShape(Rectangle())
@@ -249,13 +212,16 @@ struct MacPlayerBarView: View {
                 isDisabled: playback.duration <= 0,
                 trackHeight: 4,
                 thumbSize: 11,
-                accessibilityLabelText: "Playback position"
-            ) { editing in
-                isScrubbing = editing
-                if !editing {
-                    playback.seek(to: scrubPosition)
+                accessibilityLabelText: "Playback position",
+                accessibilityStep: 15,
+                valueFormatter: { DhammaFormatting.formatDuration($0) },
+                onEditingChanged: { editing in
+                    isScrubbing = editing
+                    if !editing {
+                        playback.seek(to: scrubPosition)
+                    }
                 }
-            }
+            )
 
             Button {
                 showRemainingTime.toggle()
@@ -282,7 +248,7 @@ struct MacPlayerBarView: View {
             if playback.currentTalk?.isVideo == true {
                 Button { model.isVideoPresented = true } label: {
                     Image(systemName: "play.rectangle")
-                        .font(.system(size: 14))
+                        .font(.subheadline)
                         .foregroundStyle(palette.lacquer)
                         .frame(width: 26, height: 26)
                 }
@@ -292,7 +258,7 @@ struct MacPlayerBarView: View {
 
             Button { model.isQueuePresented.toggle() } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: "list.bullet").font(.system(size: 14))
+                    Image(systemName: "list.bullet").font(.subheadline)
                     if !model.queueTalks.isEmpty {
                         Text("\(model.queueTalks.count)")
                             .font(.caption2.weight(.semibold).monospacedDigit())
@@ -331,14 +297,18 @@ struct MacPlayerBarView: View {
 
             Menu {
                 ForEach(SleepTimerOption.presets) { option in
-                    Button(option.label) {
+                    Button(option.label(for: model.currentLocale)) {
                         playback.setSleepTimer(option)
                     }
+                }
+                if playback.sleepTimerRemaining != nil {
+                    Divider()
+                    Button("+15 min") { playback.extendSleepTimer(byMinutes: 15) }
                 }
             } label: {
                 HStack(spacing: 3) {
                     Image(systemName: playback.sleepTimerOption == .off ? "moon" : "moon.fill")
-                        .font(.system(size: 13))
+                        .font(.footnote)
                     if let remaining = playback.sleepTimerRemaining {
                         Text(DhammaFormatting.formatDuration(remaining))
                             .font(.caption2.weight(.semibold).monospacedDigit())
@@ -359,7 +329,7 @@ struct MacPlayerBarView: View {
                 model.updateSettings { $0.muted.toggle() }
             } label: {
                 Image(systemName: volumeIconName(playback: playback))
-                    .font(.system(size: 13))
+                    .font(.footnote)
                     .foregroundStyle(palette.inkMuted)
                     .frame(width: 22, height: 22)
             }
@@ -376,16 +346,17 @@ struct MacPlayerBarView: View {
                 range: 0...1,
                 trackHeight: 4,
                 thumbSize: 10,
-                accessibilityLabelText: "Volume"
-            ) { editing in
-                if !editing {
-                    let finalVolume = playback.volume
-                    model.updateSettings {
-                        $0.volume = finalVolume
-                        $0.muted = finalVolume == 0
+                accessibilityLabelText: "Volume",
+                onEditingChanged: { editing in
+                    if !editing {
+                        let finalVolume = playback.volume
+                        model.updateSettings {
+                            $0.volume = finalVolume
+                            $0.muted = finalVolume == 0
+                        }
                     }
                 }
-            }
+            )
             .frame(width: 74)
         }
     }
@@ -511,83 +482,3 @@ struct IPadPlayerBarView: View {
     }
 }
 #endif
-
-// MARK: - iOS Mini Player Accessory
-
-struct MiniPlayerAccessoryView: View {
-    @Bindable var model: AppModel
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let palette = BaganTheme.palette(for: colorScheme)
-        let playback = model.playback
-
-        if let talk = playback.currentTalk {
-            let progress = playback.duration > 0 ? playback.currentTime / playback.duration : 0
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    if let teacherId = talk.teacherId {
-                        TeacherAvatarView(
-                            teacherId: teacherId,
-                            teacherName: talk.teacherName,
-                            size: 36,
-                            isFeatured: FeaturedTeachers.isFeatured(teacherId)
-                        )
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(talk.displayTitle)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(palette.ink)
-                            .lineLimit(1)
-                        Text(talk.teacherName)
-                            .font(.caption2)
-                            .foregroundStyle(palette.inkMuted)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 4)
-
-                    Button {
-                        playback.togglePlayPause()
-                    } label: {
-                        Group {
-                            if playback.isBuffering {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(palette.lacquer)
-                            }
-                        }
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(playback.isPlaying ? "Pause" : "Play")
-
-                    Button {
-                        playback.skip(by: 15)
-                    } label: {
-                        Image(systemName: "goforward.15")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(palette.ink)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Skip forward 15 seconds")
-                }
-                .padding(.leading, 14)
-                .padding(.trailing, 4)
-                .padding(.vertical, 4)
-
-                if playback.duration > 0 {
-                    BaganProgressTrack(progress: progress, height: 2)
-                }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if talk.isVideo { model.isVideoPresented = true } else { model.isNowPlayingPresented = true }
-            }
-        }
-    }
-}

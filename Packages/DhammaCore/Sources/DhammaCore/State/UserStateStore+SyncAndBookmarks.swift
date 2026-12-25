@@ -62,14 +62,7 @@ public extension UserStateStore {
             ) else {
                 return nil
             }
-            return StudyBookmark(
-                id: row["id"],
-                talkId: row["talk_id"],
-                position: row["position"],
-                pageIndex: row["page_index"],
-                note: row["note"] ?? "",
-                createdAt: row["created_at"]
-            )
+            return Self.mapBookmark(row)
         }
     }
 
@@ -84,16 +77,7 @@ public extension UserStateStore {
                 ORDER BY position ASC, COALESCE(page_index, 0) ASC, created_at DESC
                 """,
                 arguments: [talkId]
-            ).map { row in
-                StudyBookmark(
-                    id: row["id"],
-                    talkId: row["talk_id"],
-                    position: row["position"],
-                    pageIndex: row["page_index"],
-                    note: row["note"] ?? "",
-                    createdAt: row["created_at"]
-                )
-            }
+            ).map(Self.mapBookmark)
         }
     }
 
@@ -102,16 +86,7 @@ public extension UserStateStore {
             try Row.fetchAll(
                 db,
                 sql: "SELECT id, talk_id, position, page_index, note, created_at FROM bookmarks ORDER BY created_at DESC"
-            ).map { row in
-                StudyBookmark(
-                    id: row["id"],
-                    talkId: row["talk_id"],
-                    position: row["position"],
-                    pageIndex: row["page_index"],
-                    note: row["note"] ?? "",
-                    createdAt: row["created_at"]
-                )
-            }
+            ).map(Self.mapBookmark)
         }
     }
 
@@ -218,6 +193,16 @@ public extension UserStateStore {
                 let id: String = row["id"]
                 let ts: Int64 = row["created_at"]
                 try Self.markPending(db, kind: .bookmark, key: id, isDeletion: false, at: ts)
+            }
+            for row in try Row.fetchAll(db, sql: "SELECT talk_id, completed_at FROM completed_talks") {
+                let id: Int64 = row["talk_id"]
+                let ts: Int64 = row["completed_at"]
+                try Self.markPending(db, kind: .completed, key: "\(id)", isDeletion: false, at: ts)
+            }
+            for row in try Row.fetchAll(db, sql: "SELECT id, completed_at FROM meditation_sessions") {
+                let id: String = row["id"]
+                let ts: Int64 = row["completed_at"]
+                try Self.markPending(db, kind: .meditation, key: id, isDeletion: false, at: ts)
             }
             let queueCount = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM queue") ?? 0
             if queueCount > 0 {

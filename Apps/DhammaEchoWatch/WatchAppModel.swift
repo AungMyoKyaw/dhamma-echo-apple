@@ -17,8 +17,9 @@ final class WatchAppModel {
     var outputTarget: WatchOutputTarget = .onWatch
 
     init() {
+        applySyncedDefaults()
         playback.configureCallbacks(
-            onPersistResume: { [weak self] talkId, position, duration in
+            onPersistResume: { [weak self] talkId, position, duration, forceSync in
                 guard let self else { return }
                 let entry = ResumeEntry(
                     talkId: talkId,
@@ -26,7 +27,7 @@ final class WatchAppModel {
                     duration: duration,
                     updatedAt: Int64(Date().timeIntervalSince1970)
                 )
-                self.connectivity.sendResumeToPhone(entry)
+                self.connectivity.sendResumeToPhone(entry, forceSync: forceSync)
             },
             onAdvanceNext: { [weak self] in
                 self?.playNextQueued()
@@ -35,6 +36,12 @@ final class WatchAppModel {
                 self?.playback.seek(to: 0)
             }
         )
+    }
+
+    func applySyncedDefaults() {
+        let snap = connectivity.syncedSnapshot
+        playback.setPlaybackRate(snap.playbackRate)
+        playback.setRepeatMode(snap.repeatMode)
     }
 
     func playTrack(_ track: WatchTrackMetadata) {

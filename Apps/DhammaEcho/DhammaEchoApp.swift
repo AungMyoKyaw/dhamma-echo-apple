@@ -81,11 +81,11 @@ struct DhammaEchoApp: App {
         #if os(macOS) && DEBUG
         ScenarioMacCapturer.prepareAccessoryModeIfNeeded()
         #endif
-        _model = State(initialValue: AppModel())
+        _model = State(initialValue: AppModel.shared)
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             RootShellView(model: model)
                 .preferredColorScheme(model.userState.settings.theme.preferredColorScheme)
                 .environment(\.locale, model.userState.settings.appLanguage.locale)
@@ -118,12 +118,64 @@ struct DhammaEchoApp: App {
             CommandMenu("Listening") {
                 Button("Quick Jump…") { model.isQuickJumpPresented = true }
                     .keyboardShortcut("k", modifiers: .command)
+                Button("Now Playing") { model.isNowPlayingPresented.toggle() }
+                    .keyboardShortcut("l", modifiers: .command)
+                    .disabled(model.playback.currentTalk == nil)
+                Button("Toggle Inspector") { model.isInspectorPresented.toggle() }
+                    .keyboardShortcut("i", modifiers: [.command, .option])
+                Button("Silent Sitting Timer…") { model.isMeditationPresented = true }
+                    .keyboardShortcut("m", modifiers: [.command, .shift])
                 Divider()
                 Button(model.playback.isPlaying ? "Pause" : "Play") { model.resumeLastTalk() }
+                    .disabled(model.playback.currentTalk == nil && model.recentTalks.isEmpty)
                 Button("Skip Backward 15s") { model.playback.skip(by: -15) }
                     .keyboardShortcut(.leftArrow, modifiers: .command)
+                    .disabled(model.playback.currentTalk == nil)
                 Button("Skip Forward 15s") { model.playback.skip(by: 15) }
                     .keyboardShortcut(.rightArrow, modifiers: .command)
+                    .disabled(model.playback.currentTalk == nil)
+                Button("Add Bookmark") {
+                    if let talk = model.playback.currentTalk {
+                        model.addBookmark(talkId: talk.id, position: model.playback.currentTime)
+                    }
+                }
+                .keyboardShortcut("d", modifiers: .command)
+                .disabled(model.playback.currentTalk == nil)
+                Divider()
+                Menu("Playback Speed") {
+                    ForEach(PlaybackSettings.validRates, id: \.self) { rate in
+                        Button(DhammaFormatting.formatRate(rate)) {
+                            model.updateSettings { $0.playbackRate = rate }
+                        }
+                    }
+                }
+                Menu("Sleep Timer") {
+                    ForEach(SleepTimerOption.presets) { option in
+                        Button(option.label(for: model.currentLocale)) {
+                            model.playback.setSleepTimer(option)
+                        }
+                    }
+                }
+                Toggle("Voice Clarity", isOn: Binding(
+                    get: { model.userState.settings.voiceClarityEnabled },
+                    set: { enabled in model.updateSettings { $0.voiceClarityEnabled = enabled } }
+                ))
+                Divider()
+                Button("Volume Up") {
+                    model.updateSettings {
+                        $0.muted = false
+                        $0.volume = min(1.0, $0.volume + 0.1)
+                    }
+                }
+                .keyboardShortcut(.upArrow, modifiers: .command)
+                Button("Volume Down") {
+                    model.updateSettings { $0.volume = max(0.0, $0.volume - 0.1) }
+                }
+                .keyboardShortcut(.downArrow, modifiers: .command)
+                Button(model.playback.isMuted ? "Unmute" : "Mute") {
+                    model.updateSettings { $0.muted.toggle() }
+                }
+                .keyboardShortcut(.downArrow, modifiers: [.command, .option])
                 Divider()
                 Button("Up Next Queue") { model.isQueuePresented.toggle() }
                     .keyboardShortcut("u", modifiers: .command)
@@ -135,7 +187,6 @@ struct DhammaEchoApp: App {
                 Button("Teachers") { model.selectedRoute = .teachers }.keyboardShortcut("3", modifiers: .command)
                 Button("Collections") { model.selectedRoute = .collections }.keyboardShortcut("4", modifiers: .command)
                 Button("Library") { model.selectedRoute = .library }.keyboardShortcut("5", modifiers: .command)
-                Button("Settings") { model.selectedRoute = .settings }.keyboardShortcut("6", modifiers: .command)
             }
         }
         #endif
@@ -147,6 +198,13 @@ struct DhammaEchoApp: App {
                 .environment(\.locale, model.userState.settings.appLanguage.locale)
                 .frame(minWidth: 560, minHeight: 500)
         }
+
+        MenuBarExtra("Dhamma Echo", systemImage: "waveform", isInserted: $model.showMenuBarExtra) {
+            MenuBarPlayerView(model: model)
+                .preferredColorScheme(model.userState.settings.theme.preferredColorScheme)
+                .environment(\.locale, model.userState.settings.appLanguage.locale)
+        }
+        .menuBarExtraStyle(.window)
         #endif
     }
 }
@@ -205,6 +263,7 @@ struct RootShellView: View {
         .sheet(isPresented: $model.isNowPlayingPresented) { NowPlayingSheetView(model: model) }
         .sheet(isPresented: $model.isQueuePresented) { QueueSheetView(model: model) }
         .sheet(isPresented: $model.isVideoPresented) { VideoPlayerSheetView(model: model) }
+        .sheet(isPresented: $model.isMeditationPresented) { MeditationTimerView(model: model) }
         .sheet(isPresented: $model.isQuickJumpPresented) {
             QuickJumpView(
                 model: model,
@@ -217,13 +276,19 @@ struct RootShellView: View {
                 PDFReaderSheetView(talk: talk, url: url, model: model)
             }
         }
+        .onChange(of: model.pendingTeacherDestination) { _, teacher in
+            if let teacher {
+                navigateToTeacher(teacher)
+                model.pendingTeacherDestination = nil
+            }
+        }
+        .onChange(of: model.pendingCollectionDestination) { _, collection in
+            if let collection {
+                navigateToCollection(collection)
+                model.pendingCollectionDestination = nil
+            }
+        }
         #if DEBUG
-        .onChange(of: model.scenarioTeacherDestination) { _, teacher in
-            if let teacher { navigateToTeacher(teacher) }
-        }
-        .onChange(of: model.scenarioCollectionDestination) { _, collection in
-            if let collection { navigateToCollection(collection) }
-        }
         .onChange(of: model.scenarioOpenMobileSettings) { _, shouldOpen in
             #if os(iOS)
             if shouldOpen && horizontalSizeClass == .compact {
@@ -338,14 +403,25 @@ struct RootShellView: View {
                                 .help("Quick Jump (⌘K)")
 
                                 Button {
+                                    model.isInspectorPresented.toggle()
+                                } label: {
+                                    Label("Inspector", systemImage: "sidebar.right")
+                                }
+                                .help("Toggle Inspector (⌥⌘I)")
+
+                                Button {
                                     cycleTheme()
                                 } label: {
                                     Label("Appearance", systemImage: themeIconName)
                                 }
-                                .help("Switch appearance (\(model.userState.settings.theme.label))")
+                                .help("Switch appearance (\(model.userState.settings.theme.label(for: model.currentLocale)))")
                             }
                         }
                 }
+            }
+            .inspector(isPresented: $model.isInspectorPresented) {
+                InspectorSidebarView(model: model)
+                    .inspectorColumnWidth(min: 260, ideal: 300, max: 380)
             }
 
             MacPlayerBarView(model: model)

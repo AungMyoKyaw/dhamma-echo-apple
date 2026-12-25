@@ -74,6 +74,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.music
+        NSSupportsLiveActivities: true
         ATSApplicationFontsPath: Fonts
         UIAppFonts:
           - Fonts/source-serif-4-latin.ttf
@@ -236,6 +237,22 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         SKIP_INSTALL: YES
 
+  DhammaEchoTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Apps/DhammaEchoTests
+    dependencies:
+      - target: DhammaEcho
+      - package: DhammaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aungmyokyaw.dhammaecho.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Dhamma Echo.app/Dhamma Echo"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
   DhammaEchoUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -257,8 +274,12 @@ schemes:
         DhammaEcho: all
     run:
       config: Debug
+      executable: DhammaEcho
+    profile:
+      config: Release
     test:
       targets:
+        - DhammaEchoTests
         - DhammaEchoUITests
     archive:
       config: Release
@@ -270,5 +291,8 @@ schemes:
         DhammaEchoWatchWidgets: all
     run:
       config: Debug
+      executable: DhammaEchoWatch
+    profile:
+      config: Release
     archive:
       config: Release

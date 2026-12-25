@@ -10,6 +10,8 @@ public enum AppIdentifiers {
     #endif
     public static let cloudKitContainerIdentifier = "iCloud.com.aungmyokyaw.dhammaecho"
     public static let widgetSnapshotFileName = "widget-resume-snapshot.json"
+    public static let widgetFeaturedFileName = "widget-featured-discourses.json"
+    public static let widgetActionFileName = "widget-pending-action.json"
     public static let watchLibrarySnapshotFileName = "watch-library-snapshot.json"
 }
 
@@ -20,12 +22,16 @@ public enum AppLanguage: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var id: String { rawValue }
 
-    public var label: String {
+    public func label(for locale: Locale) -> String {
         switch self {
-        case .system: String(localized: "System")
+        case .system: DhammaLocalization.text("System", my: "စနစ်အတိုင်း", locale: locale)
         case .english: "English"
         case .myanmar: "မြန်မာ"
         }
+    }
+
+    public var label: String {
+        label(for: .autoupdatingCurrent)
     }
 
     public var locale: Locale {
@@ -44,12 +50,16 @@ public enum ThemePreference: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var id: String { rawValue }
 
-    public var label: String {
+    public func label(for locale: Locale) -> String {
         switch self {
-        case .system: String(localized: "System")
-        case .light: String(localized: "Raw Cotton (Light)")
-        case .dark: String(localized: "Monastic Lacquer (Dark)")
+        case .system: DhammaLocalization.text("System", my: "စနစ်အတိုင်း", locale: locale)
+        case .light: DhammaLocalization.text("Raw Cotton (Light)", my: "ချည်ကြမ်းဖြူ (အလင်း)", locale: locale)
+        case .dark: DhammaLocalization.text("Monastic Lacquer (Dark)", my: "ယွန်းနက် (အမှောင်)", locale: locale)
         }
+    }
+
+    public var label: String {
+        label(for: .autoupdatingCurrent)
     }
 }
 
@@ -68,12 +78,16 @@ public enum RepeatMode: String, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
-    public var label: String {
+    public func label(for locale: Locale) -> String {
         switch self {
-        case .off: String(localized: "Repeat Off")
-        case .one: String(localized: "Repeat Talk")
-        case .all: String(localized: "Repeat Queue")
+        case .off: DhammaLocalization.text("Repeat Off", my: "ပြန်မဖွင့်", locale: locale)
+        case .one: DhammaLocalization.text("Repeat Talk", my: "တစ်ပုဒ်ပြန်ဖွင့်", locale: locale)
+        case .all: DhammaLocalization.text("Repeat Queue", my: "စာရင်းလုံးပြန်ဖွင့်", locale: locale)
         }
+    }
+
+    public var label: String {
+        label(for: .autoupdatingCurrent)
     }
 
     public var systemImage: String {
@@ -107,12 +121,16 @@ public enum SleepTimerOption: Equatable, Hashable, Sendable, Identifiable {
         }
     }
 
-    public var label: String {
+    public func label(for locale: Locale) -> String {
         switch self {
-        case .off: String(localized: "Off")
-        case let .minutes(m): String(localized: "\(m) min")
-        case .endOfTrack: String(localized: "End of talk")
+        case .off: DhammaLocalization.text("Off", my: "ပိတ်ထားသည်", locale: locale)
+        case let .minutes(mins): DhammaLocalization.formatMinutes(mins, locale: locale)
+        case .endOfTrack: DhammaLocalization.text("End of talk", my: "တရားတော်အဆုံး", locale: locale)
         }
+    }
+
+    public var label: String {
+        label(for: .autoupdatingCurrent)
     }
 }
 
@@ -129,6 +147,8 @@ public struct PlaybackSettings: Equatable, Codable, Sendable {
     public var iCloudSyncEnabled: Bool
     public var includeArchivalFormats: Bool
     public var appLanguage: AppLanguage
+    public var sleepTimerFadeOutEnabled: Bool
+    public var voiceClarityEnabled: Bool
     public var updatedAt: Int64
 
     public init(
@@ -141,6 +161,8 @@ public struct PlaybackSettings: Equatable, Codable, Sendable {
         iCloudSyncEnabled: Bool = true,
         includeArchivalFormats: Bool = false,
         appLanguage: AppLanguage = .system,
+        sleepTimerFadeOutEnabled: Bool = true,
+        voiceClarityEnabled: Bool = false,
         updatedAt: Int64 = Int64(Date().timeIntervalSince1970)
     ) {
         self.playbackRate = playbackRate
@@ -152,6 +174,8 @@ public struct PlaybackSettings: Equatable, Codable, Sendable {
         self.iCloudSyncEnabled = iCloudSyncEnabled
         self.includeArchivalFormats = includeArchivalFormats
         self.appLanguage = appLanguage
+        self.sleepTimerFadeOutEnabled = sleepTimerFadeOutEnabled
+        self.voiceClarityEnabled = voiceClarityEnabled
         self.updatedAt = updatedAt
         self.sanitize()
     }
@@ -167,6 +191,8 @@ public struct PlaybackSettings: Equatable, Codable, Sendable {
         self.iCloudSyncEnabled = try container.decodeIfPresent(Bool.self, forKey: .iCloudSyncEnabled) ?? true
         self.includeArchivalFormats = try container.decodeIfPresent(Bool.self, forKey: .includeArchivalFormats) ?? false
         self.appLanguage = try container.decodeIfPresent(AppLanguage.self, forKey: .appLanguage) ?? .system
+        self.sleepTimerFadeOutEnabled = try container.decodeIfPresent(Bool.self, forKey: .sleepTimerFadeOutEnabled) ?? true
+        self.voiceClarityEnabled = try container.decodeIfPresent(Bool.self, forKey: .voiceClarityEnabled) ?? false
         self.updatedAt = try container.decodeIfPresent(Int64.self, forKey: .updatedAt) ?? 0
         self.sanitize()
     }
@@ -233,6 +259,44 @@ public struct ResumeEntry: Equatable, Hashable, Codable, Sendable {
         guard duration > 0 else { return 0 }
         return min(max(position / duration, 0), 1)
     }
+
+    /// True when playback reached within 5 seconds of the end or >= 98% of the total duration.
+    public var isEffectivelyFinished: Bool {
+        guard duration > 0 else { return false }
+        return position >= max(0, duration - 5.0) || progress >= 0.98
+    }
+}
+
+public struct CompletedTalkEntry: Equatable, Hashable, Codable, Sendable {
+    public let talkId: Int64
+    public let completedAt: Int64
+
+    public init(talkId: Int64, completedAt: Int64 = Int64(Date().timeIntervalSince1970)) {
+        self.talkId = talkId
+        self.completedAt = completedAt
+    }
+}
+
+public struct MeditationSession: Identifiable, Equatable, Hashable, Codable, Sendable {
+    public let id: String
+    public let durationSeconds: Int
+    public let bellIntervalSeconds: Int
+    public let talkId: Int64?
+    public let completedAt: Int64
+
+    public init(
+        id: String = UUID().uuidString.lowercased(),
+        durationSeconds: Int,
+        bellIntervalSeconds: Int = 0,
+        talkId: Int64? = nil,
+        completedAt: Int64 = Int64(Date().timeIntervalSince1970)
+    ) {
+        self.id = id
+        self.durationSeconds = max(60, durationSeconds)
+        self.bellIntervalSeconds = max(0, bellIntervalSeconds)
+        self.talkId = talkId
+        self.completedAt = completedAt
+    }
 }
 
 public struct StudyBookmark: Identifiable, Equatable, Hashable, Codable, Sendable {
@@ -283,6 +347,8 @@ public struct UserStateSnapshot: Equatable, Sendable {
     public let downloads: [Int64: DownloadRecord]
     public let settings: PlaybackSettings
     public let currentTalkId: Int64?
+    public let completedTalkIDs: Set<Int64>
+    public let meditationSessions: [MeditationSession]
 
     public static let empty = UserStateSnapshot(
         favorites: [],
@@ -292,7 +358,9 @@ public struct UserStateSnapshot: Equatable, Sendable {
         queue: [],
         downloads: [:],
         settings: PlaybackSettings(),
-        currentTalkId: nil
+        currentTalkId: nil,
+        completedTalkIDs: [],
+        meditationSessions: []
     )
 
     public init(
@@ -303,7 +371,9 @@ public struct UserStateSnapshot: Equatable, Sendable {
         queue: [Int64],
         downloads: [Int64: DownloadRecord],
         settings: PlaybackSettings,
-        currentTalkId: Int64?
+        currentTalkId: Int64?,
+        completedTalkIDs: Set<Int64> = [],
+        meditationSessions: [MeditationSession] = []
     ) {
         self.favorites = favorites
         self.history = history
@@ -313,178 +383,11 @@ public struct UserStateSnapshot: Equatable, Sendable {
         self.downloads = downloads
         self.settings = settings
         self.currentTalkId = currentTalkId
+        self.completedTalkIDs = completedTalkIDs
+        self.meditationSessions = meditationSessions
     }
 
     public var favoriteIDs: Set<Int64> {
         Set(favorites.map(\.talkId))
-    }
-}
-
-/// Compact metadata sent from iPhone to Apple Watch (Watch does not bundle 27 MB dhamma.db).
-public struct WatchTrackMetadata: Identifiable, Hashable, Codable, Sendable {
-    public let id: Int64
-    public let title: String
-    public let teacherName: String
-    public let format: String
-    public let durationText: String?
-    public let streamURLString: String?
-    public let resumePosition: Double
-    public let resumeDuration: Double
-    public let updatedAt: Int64
-
-    public init(
-        id: Int64,
-        title: String,
-        teacherName: String,
-        format: String,
-        durationText: String? = nil,
-        streamURLString: String? = nil,
-        resumePosition: Double = 0,
-        resumeDuration: Double = 0,
-        updatedAt: Int64 = Int64(Date().timeIntervalSince1970)
-    ) {
-        self.id = id
-        self.title = title
-        self.teacherName = teacherName
-        self.format = format
-        self.durationText = durationText
-        self.streamURLString = streamURLString
-        self.resumePosition = resumePosition
-        self.resumeDuration = resumeDuration
-        self.updatedAt = updatedAt
-    }
-
-    public init(talk: Talk, resume: ResumeEntry? = nil) {
-        self.id = talk.id
-        self.title = talk.displayTitle
-        self.teacherName = talk.teacherName
-        self.format = talk.formatLowercased
-        self.durationText = talk.duration
-        self.streamURLString = talk.mediaURLCandidates.first?.absoluteString
-        self.resumePosition = resume?.position ?? 0
-        self.resumeDuration = resume?.duration ?? 0
-        self.updatedAt = resume?.updatedAt ?? Int64(Date().timeIntervalSince1970)
-    }
-
-    public var progress: Double {
-        guard resumeDuration > 0 else { return 0 }
-        return min(max(resumePosition / resumeDuration, 0), 1)
-    }
-}
-
-public struct WatchLibrarySnapshot: Equatable, Codable, Sendable {
-    public let generatedAt: Int64
-    public let currentTalk: WatchTrackMetadata?
-    public let recent: [WatchTrackMetadata]
-    public let favorites: [WatchTrackMetadata]
-    public let queue: [WatchTrackMetadata]
-    public let isPhonePlaying: Bool
-
-    public static let empty = WatchLibrarySnapshot(
-        generatedAt: 0,
-        currentTalk: nil,
-        recent: [],
-        favorites: [],
-        queue: [],
-        isPhonePlaying: false
-    )
-
-    public init(
-        generatedAt: Int64,
-        currentTalk: WatchTrackMetadata?,
-        recent: [WatchTrackMetadata],
-        favorites: [WatchTrackMetadata],
-        queue: [WatchTrackMetadata],
-        isPhonePlaying: Bool
-    ) {
-        self.generatedAt = generatedAt
-        self.currentTalk = currentTalk
-        self.recent = recent
-        self.favorites = favorites
-        self.queue = queue
-        self.isPhonePlaying = isPhonePlaying
-    }
-}
-
-public struct WidgetResumeSnapshot: Equatable, Codable, Sendable {
-    public let talkId: Int64
-    public let title: String
-    public let teacherName: String
-    public let position: Double
-    public let duration: Double
-    public let isPlaying: Bool
-    public let updatedAt: Date
-
-    public init(
-        talkId: Int64,
-        title: String,
-        teacherName: String,
-        position: Double,
-        duration: Double,
-        isPlaying: Bool,
-        updatedAt: Date = Date()
-    ) {
-        self.talkId = talkId
-        self.title = title
-        self.teacherName = teacherName
-        self.position = position
-        self.duration = duration
-        self.isPlaying = isPlaying
-        self.updatedAt = updatedAt
-    }
-
-    public var progress: Double {
-        guard duration > 0 else { return 0 }
-        return min(max(position / duration, 0), 1)
-    }
-}
-
-public enum WatchRemoteCommand: String, Codable, Sendable {
-    case playPause
-    case skipForward
-    case skipBackward
-    case nextTrack
-    case playTalk
-}
-
-public enum AppStoragePaths {
-    public static func sharedContainerDirectory() -> URL {
-        if let groupURL = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: AppIdentifiers.appGroupIdentifier
-        ) {
-            do {
-                try FileManager.default.createDirectory(at: groupURL, withIntermediateDirectories: true)
-                return groupURL
-            } catch {
-                // Fall back to Application Support when running unsigned/CLI hosts denied Group Container access.
-            }
-        }
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        return appSupport.appendingPathComponent("DhammaEcho", isDirectory: true)
-    }
-
-    public static func userStateDatabaseURL() -> URL {
-        let dir = sharedContainerDirectory()
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("state.sqlite")
-    }
-
-    public static func downloadsDirectory() -> URL {
-        let dir = sharedContainerDirectory().appendingPathComponent("Downloads", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
-    }
-
-    public static func widgetSnapshotURL() -> URL {
-        let dir = sharedContainerDirectory()
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent(AppIdentifiers.widgetSnapshotFileName)
-    }
-
-    public static func watchSnapshotURL() -> URL {
-        let dir = sharedContainerDirectory()
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent(AppIdentifiers.watchLibrarySnapshotFileName)
     }
 }

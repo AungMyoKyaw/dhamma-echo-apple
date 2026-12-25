@@ -188,7 +188,7 @@ struct WatchWidgetsShowcaseView: View {
                                 .font(.caption2.weight(.medium))
                                 .lineLimit(1)
                             Text("Circular & Inline")
-                                .font(.system(size: 10))
+                                .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
                     }

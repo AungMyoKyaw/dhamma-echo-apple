@@ -45,6 +45,45 @@ final class PDFPageObserverCoordinator: NSObject {
     }
 }
 
+@MainActor
+private func makeConfiguredPDFView(
+    document: PDFDocument,
+    initialPageIndex: Int,
+    coordinator: PDFPageObserverCoordinator
+) -> PDFView {
+    let view = PDFView()
+    view.autoScales = true
+    view.displayMode = .singlePageContinuous
+    view.document = document
+    let clamped = max(0, min(initialPageIndex, max(document.pageCount - 1, 0)))
+    if let page = document.page(at: clamped) {
+        view.go(to: page)
+    }
+    coordinator.observe(view)
+    return view
+}
+
+@MainActor
+private func syncPDFView(
+    _ pdfView: PDFView,
+    document: PDFDocument,
+    currentPageIndex: Binding<Int>,
+    onPageChanged: @escaping (Int) -> Void,
+    coordinator: PDFPageObserverCoordinator
+) {
+    coordinator.currentPageIndex = currentPageIndex
+    coordinator.onPageChanged = onPageChanged
+    if pdfView.document !== document {
+        pdfView.document = document
+    } else if let current = pdfView.currentPage,
+              document.index(for: current) != currentPageIndex.wrappedValue {
+        let clamped = max(0, min(currentPageIndex.wrappedValue, max(document.pageCount - 1, 0)))
+        if let target = document.page(at: clamped) {
+            pdfView.go(to: target)
+        }
+    }
+}
+
 #if os(macOS)
 struct PDFKitDocumentView: NSViewRepresentable {
     let document: PDFDocument
@@ -57,30 +96,17 @@ struct PDFKitDocumentView: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> PDFView {
-        let view = PDFView()
-        view.autoScales = true
-        view.displayMode = .singlePageContinuous
-        view.document = document
-        let clamped = max(0, min(initialPageIndex, max(document.pageCount - 1, 0)))
-        if let page = document.page(at: clamped) {
-            view.go(to: page)
-        }
-        context.coordinator.observe(view)
-        return view
+        makeConfiguredPDFView(document: document, initialPageIndex: initialPageIndex, coordinator: context.coordinator)
     }
 
     func updateNSView(_ nsView: PDFView, context: Context) {
-        context.coordinator.currentPageIndex = $currentPageIndex
-        context.coordinator.onPageChanged = onPageChanged
-        if nsView.document !== document {
-            nsView.document = document
-        } else if let current = nsView.currentPage,
-                  document.index(for: current) != currentPageIndex {
-            let clamped = max(0, min(currentPageIndex, max(document.pageCount - 1, 0)))
-            if let target = document.page(at: clamped) {
-                nsView.go(to: target)
-            }
-        }
+        syncPDFView(
+            nsView,
+            document: document,
+            currentPageIndex: $currentPageIndex,
+            onPageChanged: onPageChanged,
+            coordinator: context.coordinator
+        )
     }
 }
 #elseif os(iOS)
@@ -95,30 +121,17 @@ struct PDFKitDocumentView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
-        view.autoScales = true
-        view.displayMode = .singlePageContinuous
-        view.document = document
-        let clamped = max(0, min(initialPageIndex, max(document.pageCount - 1, 0)))
-        if let page = document.page(at: clamped) {
-            view.go(to: page)
-        }
-        context.coordinator.observe(view)
-        return view
+        makeConfiguredPDFView(document: document, initialPageIndex: initialPageIndex, coordinator: context.coordinator)
     }
 
     func updateUIView(_ uiView: PDFView, context: Context) {
-        context.coordinator.currentPageIndex = $currentPageIndex
-        context.coordinator.onPageChanged = onPageChanged
-        if uiView.document !== document {
-            uiView.document = document
-        } else if let current = uiView.currentPage,
-                  document.index(for: current) != currentPageIndex {
-            let clamped = max(0, min(currentPageIndex, max(document.pageCount - 1, 0)))
-            if let target = document.page(at: clamped) {
-                uiView.go(to: target)
-            }
-        }
+        syncPDFView(
+            uiView,
+            document: document,
+            currentPageIndex: $currentPageIndex,
+            onPageChanged: onPageChanged,
+            coordinator: context.coordinator
+        )
     }
 }
 #endif

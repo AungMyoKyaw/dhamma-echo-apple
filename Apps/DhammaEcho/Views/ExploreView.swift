@@ -81,17 +81,9 @@ struct ExploreView: View {
                         }
 
                         if page.items.count < page.total {
-                            Button {
+                            BaganLoadMoreFooter(isLoading: isLoading) {
                                 Task { await loadPage(reset: false) }
-                            } label: {
-                                if isLoading {
-                                    ProgressView().controlSize(.small)
-                                } else {
-                                    Text("Load More")
-                                }
                             }
-                            .buttonStyle(BaganSecondaryButtonStyle())
-                            .padding(.vertical, 12)
                         }
                     }
                 }
@@ -156,7 +148,7 @@ struct ExploreView: View {
             VStack(spacing: 8) {
                 Picker("Format", selection: $selectedKind) {
                     ForEach(MediaKind.allCases) { kind in
-                        Text(kind.label).tag(kind)
+                        Text(kind.label(for: model.currentLocale)).tag(kind)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -170,7 +162,7 @@ struct ExploreView: View {
                 HStack(spacing: 10) {
                     Picker("Format", selection: $selectedKind) {
                         ForEach(MediaKind.allCases) { kind in
-                            Text(kind.label).tag(kind)
+                            Text(kind.label(for: model.currentLocale)).tag(kind)
                         }
                     }
                     .pickerStyle(.segmented)

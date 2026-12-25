@@ -69,72 +69,82 @@ extension PlaybackController {
         #endif
     }
 
-    nonisolated static func registerRemoteCommands(for controller: PlaybackController) {
+    func deactivateAudioSessionIfNeeded() {
+        #if os(iOS) || os(watchOS)
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        #endif
+    }
+
+    nonisolated static func registerRemoteCommands(for controller: PlaybackController) -> [(MPRemoteCommand, Any)] {
         let center = MPRemoteCommandCenter.shared()
+        var tokens: [(MPRemoteCommand, Any)] = []
+
         center.playCommand.isEnabled = true
-        center.playCommand.addTarget { [weak controller] _ in
+        tokens.append((center.playCommand, center.playCommand.addTarget { [weak controller] _ in
             Task { @MainActor [weak controller] in controller?.resume() }
             return .success
-        }
+        }))
 
         center.pauseCommand.isEnabled = true
-        center.pauseCommand.addTarget { [weak controller] _ in
+        tokens.append((center.pauseCommand, center.pauseCommand.addTarget { [weak controller] _ in
             Task { @MainActor [weak controller] in controller?.pause() }
             return .success
-        }
+        }))
 
         center.togglePlayPauseCommand.isEnabled = true
-        center.togglePlayPauseCommand.addTarget { [weak controller] _ in
+        tokens.append((center.togglePlayPauseCommand, center.togglePlayPauseCommand.addTarget { [weak controller] _ in
             Task { @MainActor [weak controller] in controller?.togglePlayPause() }
             return .success
-        }
+        }))
 
         center.skipForwardCommand.isEnabled = true
         center.skipForwardCommand.preferredIntervals = [15]
-        center.skipForwardCommand.addTarget { [weak controller] _ in
+        tokens.append((center.skipForwardCommand, center.skipForwardCommand.addTarget { [weak controller] _ in
             Task { @MainActor [weak controller] in controller?.skip(by: 15) }
             return .success
-        }
+        }))
 
         center.skipBackwardCommand.isEnabled = true
         center.skipBackwardCommand.preferredIntervals = [15]
-        center.skipBackwardCommand.addTarget { [weak controller] _ in
+        tokens.append((center.skipBackwardCommand, center.skipBackwardCommand.addTarget { [weak controller] _ in
             Task { @MainActor [weak controller] in controller?.skip(by: -15) }
             return .success
-        }
+        }))
 
         center.nextTrackCommand.isEnabled = true
-        center.nextTrackCommand.addTarget { [weak controller] _ in
+        tokens.append((center.nextTrackCommand, center.nextTrackCommand.addTarget { [weak controller] _ in
             Task { @MainActor [weak controller] in await controller?.onAdvanceNext?() }
             return .success
-        }
+        }))
 
         center.previousTrackCommand.isEnabled = true
-        center.previousTrackCommand.addTarget { [weak controller] _ in
+        tokens.append((center.previousTrackCommand, center.previousTrackCommand.addTarget { [weak controller] _ in
             Task { @MainActor [weak controller] in await controller?.onAdvancePrevious?() }
             return .success
-        }
+        }))
 
         center.changePlaybackPositionCommand.isEnabled = true
-        center.changePlaybackPositionCommand.addTarget { [weak controller] event in
+        tokens.append((center.changePlaybackPositionCommand, center.changePlaybackPositionCommand.addTarget { [weak controller] event in
             guard let positionEvent = event as? MPChangePlaybackPositionCommandEvent else {
                 return .commandFailed
             }
             let positionTime = positionEvent.positionTime
             Task { @MainActor [weak controller] in controller?.seek(to: positionTime) }
             return .success
-        }
+        }))
 
         center.changePlaybackRateCommand.isEnabled = true
         center.changePlaybackRateCommand.supportedPlaybackRates = PlaybackSettings.validRates.map { NSNumber(value: $0) }
-        center.changePlaybackRateCommand.addTarget { [weak controller] event in
+        tokens.append((center.changePlaybackRateCommand, center.changePlaybackRateCommand.addTarget { [weak controller] event in
             guard let rateEvent = event as? MPChangePlaybackRateCommandEvent else {
                 return .commandFailed
             }
             let rate = rateEvent.playbackRate
             Task { @MainActor [weak controller] in controller?.setPlaybackRate(rate) }
             return .success
-        }
+        }))
+
+        return tokens
     }
 
     func updateNowPlayingInfo() {
@@ -161,7 +171,7 @@ extension PlaybackController {
         #endif
     }
 
-    func writeWidgetSnapshot() {
+    func writeWidgetSnapshot(forceReload: Bool = false) {
         guard let talk = currentTalk else { return }
         let snapshot = WidgetResumeSnapshot(
             talkId: talk.id,
@@ -175,7 +185,11 @@ extension PlaybackController {
         if let data = try? JSONEncoder().encode(snapshot) {
             try? data.write(to: AppStoragePaths.widgetSnapshotURL(), options: .atomic)
             #if canImport(WidgetKit)
-            WidgetCenter.shared.reloadAllTimelines()
+            let now = Date()
+            if forceReload || now.timeIntervalSince(lastWidgetReloadDate) >= 60 {
+                lastWidgetReloadDate = now
+                WidgetCenter.shared.reloadAllTimelines()
+            }
             #endif
         }
     }

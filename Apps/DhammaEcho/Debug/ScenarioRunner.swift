@@ -153,14 +153,14 @@ enum ScenarioRunner {
         } else if scenarioID.contains("teacher-detail") {
             let list = (try? await model.catalogue?.featuredTeachers()) ?? []
             if let rector = list.first(where: { $0.id == 8 }) ?? list.first {
-                model.scenarioTeacherDestination = rector
+                model.pendingTeacherDestination = rector
             }
         } else if scenarioID.contains("collections-") {
             model.selectedRoute = .collections
         } else if scenarioID.contains("collection-detail") {
             let page = try? await model.catalogue?.collectionsPage(filter: "Kuala Kubu", sort: .featured, limit: 5, offset: 0)
             if let target = page?.items.first {
-                model.scenarioCollectionDestination = target
+                model.pendingCollectionDestination = target
             }
         } else if scenarioID.contains("library-") {
             applyLibraryScenario(scenarioID: scenarioID, model: model)

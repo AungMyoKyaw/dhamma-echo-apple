@@ -42,13 +42,17 @@ public enum MediaKind: String, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
-    public var label: String {
+    public func label(for locale: Locale) -> String {
         switch self {
-        case .all: String(localized: "All")
-        case .audio: String(localized: "Audio")
-        case .video: String(localized: "Video")
-        case .ebook: String(localized: "eBooks")
+        case .all: DhammaLocalization.text("All", my: "အားလုံး", locale: locale)
+        case .audio: DhammaLocalization.text("Audio", my: "အသံတရား", locale: locale)
+        case .video: DhammaLocalization.text("Video", my: "ဗီဒီယို", locale: locale)
+        case .ebook: DhammaLocalization.text("eBooks", my: "စာအုပ်များ", locale: locale)
         }
+    }
+
+    public var label: String {
+        label(for: .autoupdatingCurrent)
     }
 }
 
@@ -202,13 +206,17 @@ public enum CollectionSortOrder: String, CaseIterable, Codable, Sendable, Identi
 
     public var id: String { rawValue }
 
-    public var label: String {
+    public func label(for locale: Locale) -> String {
         switch self {
-        case .featured: String(localized: "Featured First")
-        case .mostTalks: String(localized: "Most Talks")
-        case .nameAscending: String(localized: "Title (A–Z)")
-        case .teacherAscending: String(localized: "Teacher (A–Z)")
+        case .featured: DhammaLocalization.text("Featured First", my: "အထူးရွေးချယ်မှုများ", locale: locale)
+        case .mostTalks: DhammaLocalization.text("Most Talks", my: "တရားတော်အများဆုံး", locale: locale)
+        case .nameAscending: DhammaLocalization.text("Title (A–Z)", my: "ခေါင်းစဉ် (က–အ)", locale: locale)
+        case .teacherAscending: DhammaLocalization.text("Teacher (A–Z)", my: "ဆရာတော် (က–အ)", locale: locale)
         }
+    }
+
+    public var label: String {
+        label(for: .autoupdatingCurrent)
     }
 }
 
@@ -297,7 +305,9 @@ public struct CatalogueSummary: Equatable, Sendable {
     public let playableVideoCount: Int
     public let playableEbookCount: Int
     public let teacherCount: Int
+    public let playableTeacherCount: Int
     public let collectionCount: Int
+    public let playableCollectionCount: Int
 
     public static let empty = CatalogueSummary(
         totalItems: 0,
@@ -308,7 +318,9 @@ public struct CatalogueSummary: Equatable, Sendable {
         playableVideoCount: 0,
         playableEbookCount: 0,
         teacherCount: 0,
-        collectionCount: 0
+        playableTeacherCount: 0,
+        collectionCount: 0,
+        playableCollectionCount: 0
     )
 
     public init(
@@ -320,7 +332,9 @@ public struct CatalogueSummary: Equatable, Sendable {
         playableVideoCount: Int? = nil,
         playableEbookCount: Int? = nil,
         teacherCount: Int,
-        collectionCount: Int
+        playableTeacherCount: Int? = nil,
+        collectionCount: Int,
+        playableCollectionCount: Int? = nil
     ) {
         self.totalItems = totalItems
         self.audioCount = audioCount
@@ -330,7 +344,9 @@ public struct CatalogueSummary: Equatable, Sendable {
         self.playableVideoCount = playableVideoCount ?? videoCount
         self.playableEbookCount = playableEbookCount ?? ebookCount
         self.teacherCount = teacherCount
+        self.playableTeacherCount = playableTeacherCount ?? teacherCount
         self.collectionCount = collectionCount
+        self.playableCollectionCount = playableCollectionCount ?? collectionCount
     }
 }
 

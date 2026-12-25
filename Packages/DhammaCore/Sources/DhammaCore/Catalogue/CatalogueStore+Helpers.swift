@@ -17,6 +17,10 @@ extension CatalogueStore {
          OR LOWER(m.url) LIKE 'https://www.abhidhammafoundation.org/%')
         """
 
+    static let playableMediaPredicate = """
+        (LOWER(COALESCE(m.format, '')) IN ('mp3', 'mp4', 'pdf') AND \(allowedURLPredicate))
+        """
+
     static func detectFTS5(in queue: DatabaseQueue) -> Bool {
         (try? queue.read { db in
             try Bool.fetchOne(
@@ -26,13 +30,42 @@ extension CatalogueStore {
         }) ?? false
     }
 
-    static func makeFTS5Query(from raw: String) -> String? {
+    static func escapeLikePattern(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "%", with: "\\%")
+            .replacingOccurrences(of: "_", with: "\\_")
+    }
+
+    static func splitSearchTokens(from raw: String) -> (ascii: [String], myanmar: [String]) {
         let tokens = raw
             .split { $0.isWhitespace || $0.isPunctuation }
             .map { $0.replacingOccurrences(of: "\"", with: "") }
             .filter { !$0.isEmpty }
-        guard !tokens.isEmpty else { return nil }
-        return tokens.map { "\"\($0)\"*" }.joined(separator: " AND ")
+        var ascii: [String] = []
+        var myanmar: [String] = []
+        for token in tokens {
+            if MyanmarText.containsMyanmarScript(token) {
+                myanmar.append(token)
+            } else {
+                ascii.append(token)
+            }
+        }
+        return (ascii, myanmar)
+    }
+
+    static func makeFTS5Query(from tokens: [String]) -> String? {
+        let sanitized = tokens
+            .map { $0.replacingOccurrences(of: "\"", with: "") }
+            .filter { !$0.isEmpty }
+        guard !sanitized.isEmpty else { return nil }
+        return sanitized.map { "\"\($0)\"*" }.joined(separator: " AND ")
+    }
+
+    static func makeFTS5Query(from raw: String) -> String? {
+        let split = splitSearchTokens(from: raw)
+        guard split.myanmar.isEmpty else { return nil }
+        return makeFTS5Query(from: split.ascii)
     }
 
     static func compareCollections(

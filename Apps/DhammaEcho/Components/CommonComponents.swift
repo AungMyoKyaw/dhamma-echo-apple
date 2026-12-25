@@ -103,10 +103,13 @@ struct BaganScrubber: View {
     var thumbSize: CGFloat = 12
     var alwaysShowThumb: Bool = false
     var accessibilityLabelText: String = "Scrubber"
+    var accessibilityStep: Double?
+    var valueFormatter: ((Double) -> String)?
     var onEditingChanged: ((Bool) -> Void)?
 
     @State private var isDragging = false
     @State private var isHovered = false
+    @State private var hoverFraction: Double?
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -139,6 +142,24 @@ struct BaganScrubber: View {
                         )
                         .offset(x: min(max(knobOffset - thumbSize / 2, 0), max(0, width - thumbSize)))
                 }
+
+                #if os(macOS)
+                if isHovered, !isDisabled, let hoverFraction, let valueFormatter {
+                    let previewVal = range.lowerBound + hoverFraction * span
+                    Text(valueFormatter(previewVal))
+                        .font(.caption2.monospacedDigit().weight(.medium))
+                        .foregroundStyle(palette.ink)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(palette.surface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(palette.rule, lineWidth: 0.75))
+                        .offset(
+                            x: min(max(width * hoverFraction - 22, 0), max(0, width - 44)),
+                            y: -22
+                        )
+                        .allowsHitTesting(false)
+                }
+                #endif
             }
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
@@ -162,9 +183,14 @@ struct BaganScrubber: View {
                     }
             )
             #if os(macOS)
-            .onHover { hovering in
-                withAnimation(.easeOut(duration: 0.14)) {
-                    isHovered = hovering
+            .onContinuousHover { phase in
+                switch phase {
+                case let .active(location):
+                    isHovered = true
+                    hoverFraction = min(max(location.x / width, 0), 1)
+                case .ended:
+                    isHovered = false
+                    hoverFraction = nil
                 }
             }
             #endif
@@ -172,10 +198,10 @@ struct BaganScrubber: View {
         .frame(height: max(thumbSize + 8, 22))
         .accessibilityElement()
         .accessibilityLabel(accessibilityLabelText)
-        .accessibilityValue("\(Int(fraction * 100))%")
+        .accessibilityValue(valueFormatter?(value) ?? "\(Int(fraction * 100))%")
         .accessibilityAdjustableAction { direction in
             guard !isDisabled else { return }
-            let step = span * 0.05
+            let step = accessibilityStep ?? (span * 0.05)
             switch direction {
             case .increment:
                 value = min(range.upperBound, value + step)
@@ -201,7 +227,9 @@ struct TalkRowView: View {
         let palette = BaganTheme.palette(for: colorScheme)
         let isActive = model.playback.currentTalk?.id == talk.id
         let isFav = model.isFavorite(talk.id)
-        let downloadRecord = model.userState.downloads[talk.id]
+        let downloadRecord = model.downloadManager.localFileURL(forTalkId: talk.id, downloads: model.userState.downloads) != nil
+            ? model.userState.downloads[talk.id]
+            : nil
         let downloadProgress = model.downloadManager.activeProgress[talk.id]
         let liveProgress = progressFraction(isActive: isActive)
         let canOpen = talk.isPlayableNatively || talk.formatLowercased == "pdf"
@@ -331,6 +359,13 @@ struct TalkRowView: View {
                     .foregroundStyle(palette.sage)
             }
 
+            if model.isCompleted(talk.id) {
+                Label("Completed", systemImage: "checkmark.seal.fill")
+                    .labelStyle(.iconOnly)
+                    .font(.caption2)
+                    .foregroundStyle(palette.sage)
+            }
+
             if !talk.isPlayableNatively && talk.formatLowercased != "pdf" {
                 Text("Unsupported")
                     .font(.caption2)
@@ -448,6 +483,19 @@ struct TalkRowView: View {
 
         Divider()
 
+        Button(
+            model.isCompleted(talk.id) ? "Mark as Unplayed" : "Mark as Completed",
+            systemImage: model.isCompleted(talk.id) ? "circle" : "checkmark.seal"
+        ) {
+            model.toggleCompleted(talkId: talk.id)
+        }
+
+        if let shareURL = (downloadRecord.flatMap { model.downloadManager.localFileURL(for: $0) }) ?? talk.validatedHTTPSURL {
+            ShareLink(item: shareURL, subject: Text(talk.displayTitle), message: Text(talk.teacherName)) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+        }
+
         Button(isFav ? "Remove from Favorites" : "Save to Favorites", systemImage: isFav ? "heart.slash" : "heart") {
             model.toggleFavorite(talkId: talk.id)
         }
@@ -487,86 +535,5 @@ struct TalkRowView: View {
             return palette.inkSubtle
         }
         return palette.ink
-    }
-}
-
-struct BaganSectionHeading: View {
-    let title: String
-    var subtitle: String?
-    var actionTitle: String?
-    var action: (() -> Void)?
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let palette = BaganTheme.palette(for: colorScheme)
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(BaganTheme.headingFont(size: 20))
-                    .foregroundStyle(palette.ink)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(palette.inkMuted)
-                }
-            }
-            Spacer(minLength: 8)
-            if let actionTitle, let action {
-                Button(action: action) {
-                    HStack(spacing: 3) {
-                        Text(actionTitle)
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(palette.lacquer)
-                    .padding(.vertical, 4)
-                    .padding(.horizontal, 6)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-}
-
-struct BaganEmptyCard: View {
-    let icon: String
-    let title: String
-    let message: String
-    var actionTitle: String?
-    var action: (() -> Void)?
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let palette = BaganTheme.palette(for: colorScheme)
-        VStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 28, weight: .light))
-                .foregroundStyle(palette.inkSubtle)
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(palette.ink)
-            Text(message)
-                .font(.subheadline)
-                .foregroundStyle(palette.inkMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 360)
-            if let actionTitle, let action {
-                Button(actionTitle, action: action)
-                    .buttonStyle(BaganPrimaryButtonStyle())
-                    .padding(.top, 4)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 24)
-        .padding(.vertical, 32)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(palette.rule, lineWidth: 1)
-        )
     }
 }

@@ -10,24 +10,53 @@ struct BaganSidebarView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private let discoverRoutes: [AppRoute] = [.home, .explore, .teachers, .collections]
+    #if os(macOS)
+    private let personalRoutes: [AppRoute] = [.library]
+    #else
     private let personalRoutes: [AppRoute] = [.library, .settings]
+    #endif
 
     var body: some View {
         let palette = BaganTheme.palette(for: colorScheme)
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                #if os(macOS)
-                sidebarHeader(palette: palette)
-                #endif
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    #if os(macOS)
+                    sidebarHeader(palette: palette)
+                    #endif
 
-                quickJumpButton(palette: palette)
+                    quickJumpButton(palette: palette)
 
-                sidebarSection(title: "Discover", routes: discoverRoutes, palette: palette)
-                sidebarSection(title: "Personal", routes: personalRoutes, palette: palette)
+                    sidebarSection(title: "Discover", routes: discoverRoutes, palette: palette)
+                    sidebarSection(title: "Personal", routes: personalRoutes, palette: palette)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 12)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 12)
+
+            #if os(macOS)
+            Divider().overlay(palette.rule)
+            SettingsLink {
+                HStack(spacing: 10) {
+                    Image(systemName: "gearshape")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.inkMuted)
+                        .frame(width: 20)
+                    Text("Settings…")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.ink.opacity(0.86))
+                    Spacer()
+                    Text("⌘,")
+                        .font(.caption2)
+                        .foregroundStyle(palette.inkSubtle)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            #endif
         }
         #if os(iOS)
         .background(palette.surfaceSoft)
@@ -142,7 +171,7 @@ private struct SidebarRowButton: View {
                     .foregroundStyle(isSelected ? palette.lacquer : palette.inkMuted)
                     .frame(width: 20)
 
-                Text(route.title)
+                Text(route.localizedTitle)
                     .font(.subheadline.weight(isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? palette.ink : palette.ink.opacity(0.86))
 

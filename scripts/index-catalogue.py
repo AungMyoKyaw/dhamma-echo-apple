@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adds collection_id index and external-content FTS5 search table to Resources/dhamma.db."""
+"""Adds collection_id index and view-backed external-content FTS5 search table to Resources/dhamma.db."""
 
 import argparse
 import sqlite3
@@ -19,21 +19,31 @@ def index_catalogue(db_path: Path) -> None:
             "ON media_collections(collection_id, track_number)"
         )
         conn.execute("DROP TABLE IF EXISTS media_fts")
+        conn.execute("DROP VIEW IF EXISTS media_search_view")
         conn.execute(
-            "CREATE VIRTUAL TABLE media_fts USING fts5("
-            "title, title_myanmar, teacher_name, tokenize='unicode61'"
-            ")"
-        )
-        conn.execute(
-            "INSERT INTO media_fts(rowid, title, title_myanmar, teacher_name) "
-            "SELECT m.id, COALESCE(m.title, ''), COALESCE(m.title_myanmar, ''), COALESCE(t.name, '') "
+            "CREATE VIEW media_search_view AS "
+            "SELECT m.id AS id, "
+            "COALESCE(m.title, '') AS title, "
+            "COALESCE(m.title_myanmar, '') AS title_myanmar, "
+            "COALESCE(t.name, '') AS teacher_name "
             "FROM media m LEFT JOIN teachers t ON t.id = m.teacher_id"
         )
+        conn.execute(
+            "CREATE VIRTUAL TABLE media_fts USING fts5("
+            "title, title_myanmar, teacher_name, "
+            "content='media_search_view', content_rowid='id', "
+            "tokenize='unicode61 remove_diacritics 0'"
+            ")"
+        )
+        conn.execute("INSERT INTO media_fts(media_fts) VALUES('rebuild')")
         conn.execute("INSERT INTO media_fts(media_fts) VALUES('optimize')")
         conn.execute("ANALYZE")
         conn.commit()
         conn.execute("VACUUM")
 
+        has_content_table = conn.execute(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='media_fts_content')"
+        ).fetchone()[0]
         fts_count = conn.execute("SELECT COUNT(*) FROM media_fts").fetchone()[0]
         plan = conn.execute(
             "EXPLAIN QUERY PLAN "
@@ -48,13 +58,13 @@ def index_catalogue(db_path: Path) -> None:
 
     after_bytes = db_path.stat().st_size
     print(f"Indexed {db_path}: {before_bytes / 1e6:.2f} MB -> {after_bytes / 1e6:.2f} MB")
-    print(f"media_fts rows: {fts_count}")
+    print(f"media_fts rows: {fts_count} (media_fts_content exists: {bool(has_content_table)})")
     for row in plan:
         print(f"  EQP: {row}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Index dhamma.db with collection track index and FTS5.")
+    parser = argparse.ArgumentParser(description="Index dhamma.db with collection track index and external-content FTS5.")
     parser.add_argument(
         "db_path",
         nargs="?",

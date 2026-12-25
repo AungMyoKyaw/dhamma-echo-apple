@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var model: AppModel
     @State private var showAttributionSheet = false
+    @State private var showRemoveAllDownloadsConfirm = false
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -21,7 +22,7 @@ struct SettingsView: View {
                     )
                 ) {
                     ForEach(ThemePreference.allCases) { theme in
-                        Text(theme.label).tag(theme)
+                        Text(theme.label(for: model.currentLocale)).tag(theme)
                     }
                 }
 
@@ -33,9 +34,13 @@ struct SettingsView: View {
                     )
                 ) {
                     ForEach(AppLanguage.allCases) { lang in
-                        Text(lang.label).tag(lang)
+                        Text(lang.label(for: model.currentLocale)).tag(lang)
                     }
                 }
+
+                #if os(macOS)
+                Toggle("Show Menu Bar Mini-Player", isOn: $model.showMenuBarExtra)
+                #endif
             }
 
             Section("Playback & Catalogue") {
@@ -59,7 +64,7 @@ struct SettingsView: View {
                     )
                 ) {
                     ForEach(RepeatMode.allCases) { mode in
-                        Text(mode.label).tag(mode)
+                        Text(mode.label(for: model.currentLocale)).tag(mode)
                     }
                 }
 
@@ -79,9 +84,44 @@ struct SettingsView: View {
                     "Include Archival Formats",
                     isOn: Binding(
                         get: { settings.includeArchivalFormats },
-                        set: { enabled in model.updateSettings { $0.includeArchivalFormats = enabled } }
+                        set: { enabled in
+                            model.updateSettings { $0.includeArchivalFormats = enabled }
+                            Task { await model.refreshCatalogueOverview() }
+                        }
                     )
                 )
+
+                Toggle(
+                    "Sleep Timer Fade-Out",
+                    isOn: Binding(
+                        get: { settings.sleepTimerFadeOutEnabled },
+                        set: { enabled in model.updateSettings { $0.sleepTimerFadeOutEnabled = enabled } }
+                    )
+                )
+
+                Toggle(
+                    "Voice Clarity (Archival Boost)",
+                    isOn: Binding(
+                        get: { settings.voiceClarityEnabled },
+                        set: { enabled in model.updateSettings { $0.voiceClarityEnabled = enabled } }
+                    )
+                )
+            }
+
+            Section("Offline Storage") {
+                let totalBytes = model.downloadManager.totalDownloadedBytes(records: model.userState.downloads)
+                HStack {
+                    Text("Downloaded Files")
+                    Spacer()
+                    Text("\(model.userState.downloads.count) files · \(DhammaFormatting.formatBytes(totalBytes))")
+                        .foregroundStyle(palette.inkMuted)
+                        .monospacedDigit()
+                }
+                if !model.userState.downloads.isEmpty {
+                    Button("Remove All Downloads", role: .destructive) {
+                        showRemoveAllDownloadsConfirm = true
+                    }
+                }
             }
 
             Section {
@@ -101,7 +141,7 @@ struct SettingsView: View {
                         Circle()
                             .fill(settings.iCloudSyncEnabled && !model.isUsingFallbackMemoryStore ? palette.sage : palette.inkSubtle)
                             .frame(width: 7, height: 7)
-                        Text(model.syncManager.status.label)
+                        Text(model.syncManager.status.label(for: model.currentLocale))
                             .foregroundStyle(palette.inkMuted)
                     }
                 }
@@ -166,6 +206,21 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .sheet(isPresented: $showAttributionSheet) {
             CatalogueAttributionSheet()
+        }
+        .confirmationDialog(
+            "Remove All Offline Downloads?",
+            isPresented: $showRemoveAllDownloadsConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Remove All Downloads", role: .destructive) {
+                Task {
+                    await model.downloadManager.removeAllDownloads(records: model.userState.downloads)
+                    model.showToast("Removed all offline downloads.")
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This deletes locally stored MP3 and PDF files from this device. Your favorites and bookmarks stay intact.")
         }
     }
 }
