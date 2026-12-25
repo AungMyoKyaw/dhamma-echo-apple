@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import os
 
 public enum CatalogueStoreError: Error, LocalizedError, Sendable {
     case databaseNotFound
@@ -16,8 +17,11 @@ public enum CatalogueStoreError: Error, LocalizedError, Sendable {
 }
 
 /// Strictly read-only GRDB reader for the bundled `dhamma.db` SQLite catalogue.
+/// Uses canonical lowercase index predicates, in-memory collection caching, and FTS5 ranked search when present.
 public final class CatalogueStore: Sendable {
     private let dbQueue: DatabaseQueue
+    private let hasFTS5: Bool
+    private let cachedCollections = OSAllocatedUnfairLock<[CollectionSummary]?>(initialState: nil)
 
     public init(databaseURL: URL) throws {
         guard FileManager.default.fileExists(atPath: databaseURL.path) else {
@@ -28,7 +32,9 @@ public final class CatalogueStore: Sendable {
         config.prepareDatabase { db in
             try db.execute(sql: "PRAGMA query_only = true")
         }
-        self.dbQueue = try DatabaseQueue(path: databaseURL.path, configuration: config)
+        let queue = try DatabaseQueue(path: databaseURL.path, configuration: config)
+        self.dbQueue = queue
+        self.hasFTS5 = Self.detectFTS5(in: queue)
     }
 
     /// Convenience initializer for unit tests using a pre-populated in-memory or temporary SQLite database.
@@ -37,14 +43,28 @@ public final class CatalogueStore: Sendable {
             try db.execute(sql: "PRAGMA query_only = true")
         }
         self.dbQueue = databaseQueue
+        self.hasFTS5 = Self.detectFTS5(in: databaseQueue)
     }
 
     public func summary() async throws -> CatalogueSummary {
-        try await dbQueue.read { db in
+        let allowedSQL = Self.allowedURLPredicate
+        return try await dbQueue.read { db in
             let total = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM media") ?? 0
-            let audio = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM media WHERE LOWER(type) = 'audio'") ?? 0
-            let video = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM media WHERE LOWER(type) = 'video'") ?? 0
-            let ebook = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM media WHERE LOWER(type) = 'ebook'") ?? 0
+            let audio = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM media WHERE type = 'audio'") ?? 0
+            let video = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM media WHERE type = 'video'") ?? 0
+            let ebook = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM media WHERE type = 'ebook'") ?? 0
+            let playableAudio = try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM media m WHERE m.type = 'audio' AND LOWER(COALESCE(m.format, '')) = 'mp3' AND \(allowedSQL)"
+            ) ?? 0
+            let playableVideo = try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM media m WHERE m.type = 'video' AND LOWER(COALESCE(m.format, '')) = 'mp4' AND \(allowedSQL)"
+            ) ?? 0
+            let playableEbook = try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM media m WHERE m.type = 'ebook' AND LOWER(COALESCE(m.format, '')) = 'pdf' AND \(allowedSQL)"
+            ) ?? 0
             let teachers = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM teachers") ?? 0
             let collections = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM collections") ?? 0
             return CatalogueSummary(
@@ -52,6 +72,9 @@ public final class CatalogueStore: Sendable {
                 audioCount: audio,
                 videoCount: video,
                 ebookCount: ebook,
+                playableAudioCount: playableAudio,
+                playableVideoCount: playableVideo,
+                playableEbookCount: playableEbook,
                 teacherCount: teachers,
                 collectionCount: collections
             )
@@ -166,9 +189,7 @@ public final class CatalogueStore: Sendable {
             let talkRows = try Row.fetchAll(
                 db,
                 sql: """
-                SELECT m.id, m.title, m.title_myanmar, COALESCE(m.format, '') AS format,
-                       m.language, m.url, m.file_size, m.duration, m.date_recorded,
-                       m.location, m.teacher_id, COALESCE(t.name, '') AS teacher_name, m.type
+                \(Self.mediaSelectColumns)
                 FROM media m
                 LEFT JOIN teachers t ON t.id = m.teacher_id
                 WHERE m.teacher_id = ?
@@ -213,81 +234,54 @@ public final class CatalogueStore: Sendable {
         let clampedLimit = min(max(limit, 1), 500)
         let clampedOffset = max(offset, 0)
 
-        return try await dbQueue.read { db in
-            let rows: [Row]
-            if query.isEmpty {
-                rows = try Row.fetchAll(
-                    db,
-                    sql: """
-                    SELECT c.id, c.name, c.teacher_id, COALESCE(t.name, '') AS teacher_name,
-                           COUNT(mc.media_id) AS talk_count
-                    FROM collections c
-                    LEFT JOIN teachers t ON t.id = c.teacher_id
-                    LEFT JOIN media_collections mc ON mc.collection_id = c.id
-                    GROUP BY c.id
-                    HAVING talk_count > 0
-                    """
-                )
-            } else {
-                let pattern = "%\(query)%"
-                rows = try Row.fetchAll(
-                    db,
-                    sql: """
-                    SELECT c.id, c.name, c.teacher_id, COALESCE(t.name, '') AS teacher_name,
-                           COUNT(mc.media_id) AS talk_count
-                    FROM collections c
-                    LEFT JOIN teachers t ON t.id = c.teacher_id
-                    LEFT JOIN media_collections mc ON mc.collection_id = c.id
-                    WHERE LOWER(c.name) LIKE LOWER(?) OR LOWER(COALESCE(t.name, '')) LIKE LOWER(?)
-                    GROUP BY c.id
-                    HAVING talk_count > 0
-                    """,
-                    arguments: [pattern, pattern]
-                )
+        let allCollections = try await loadAllCollectionsCached()
+        var filtered: [CollectionSummary]
+        if query.isEmpty {
+            filtered = allCollections
+        } else {
+            let needle = query.lowercased()
+            filtered = allCollections.filter {
+                $0.name.lowercased().contains(needle) || $0.teacherName.lowercased().contains(needle)
             }
-
-            var mapped = rows.map(Self.mapCollection)
-            mapped.sort { Self.compareCollections($0, $1, order: sort) }
-
-            let total = mapped.count
-            guard clampedOffset < total else {
-                return CollectionPage(items: [], total: total)
-            }
-            let end = min(clampedOffset + clampedLimit, total)
-            return CollectionPage(items: Array(mapped[clampedOffset..<end]), total: total)
         }
+
+        if sort != .featured {
+            filtered.sort { Self.compareCollections($0, $1, order: sort) }
+        }
+
+        let total = filtered.count
+        guard clampedOffset < total else {
+            return CollectionPage(items: [], total: total)
+        }
+        let end = min(clampedOffset + clampedLimit, total)
+        return CollectionPage(items: Array(filtered[clampedOffset..<end]), total: total)
     }
 
-    private static func compareCollections(
-        _ lhs: CollectionSummary,
-        _ rhs: CollectionSummary,
-        order: CollectionSortOrder
-    ) -> Bool {
-        let leftRank = lhs.teacherId.map(FeaturedTeachers.rank) ?? Int.max
-        let rightRank = rhs.teacherId.map(FeaturedTeachers.rank) ?? Int.max
-
-        switch order {
-        case .featured:
-            if leftRank != rightRank { return leftRank < rightRank }
-            if lhs.talkCount != rhs.talkCount { return lhs.talkCount > rhs.talkCount }
-            if lhs.name != rhs.name { return MyanmarText.naturalSortAscending(lhs.name, rhs.name) }
-            return lhs.id < rhs.id
-        case .mostTalks:
-            if lhs.talkCount != rhs.talkCount { return lhs.talkCount > rhs.talkCount }
-            if leftRank != rightRank { return leftRank < rightRank }
-            if lhs.name != rhs.name { return MyanmarText.naturalSortAscending(lhs.name, rhs.name) }
-            return lhs.id < rhs.id
-        case .nameAscending:
-            if lhs.name != rhs.name { return MyanmarText.naturalSortAscending(lhs.name, rhs.name) }
-            if leftRank != rightRank { return leftRank < rightRank }
-            return lhs.id < rhs.id
-        case .teacherAscending:
-            if lhs.teacherName != rhs.teacherName {
-                return MyanmarText.naturalSortAscending(lhs.teacherName, rhs.teacherName)
-            }
-            if lhs.name != rhs.name { return MyanmarText.naturalSortAscending(lhs.name, rhs.name) }
-            return lhs.id < rhs.id
+    private func loadAllCollectionsCached() async throws -> [CollectionSummary] {
+        if let existing = cachedCollections.withLock({ $0 }) {
+            return existing
         }
+        let loaded = try await dbQueue.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                SELECT c.id, c.name, c.teacher_id, COALESCE(t.name, '') AS teacher_name,
+                       COUNT(mc.media_id) AS talk_count
+                FROM collections c
+                LEFT JOIN teachers t ON t.id = c.teacher_id
+                LEFT JOIN media_collections mc ON mc.collection_id = c.id
+                GROUP BY c.id
+                HAVING talk_count > 0
+                """
+            )
+            var mapped = rows.map(Self.mapCollection)
+            mapped.sort { Self.compareCollections($0, $1, order: .featured) }
+            return mapped
+        }
+        cachedCollections.withLock { state in
+            if state == nil { state = loaded }
+        }
+        return loaded
     }
 
     public func collectionDetail(id collectionId: Int64) async throws -> CollectionDetail? {
@@ -308,9 +302,7 @@ public final class CatalogueStore: Sendable {
             let trackRows = try Row.fetchAll(
                 db,
                 sql: """
-                SELECT m.id, m.title, m.title_myanmar, COALESCE(m.format, '') AS format,
-                       m.language, m.url, m.file_size, m.duration, m.date_recorded,
-                       m.location, m.teacher_id, COALESCE(t.name, '') AS teacher_name, m.type,
+                \(Self.mediaSelectColumns),
                        COALESCE(mc.track_number, 0) AS track_number
                 FROM media_collections mc
                 INNER JOIN media m ON m.id = mc.media_id
@@ -347,17 +339,19 @@ public final class CatalogueStore: Sendable {
     }
 
     public func searchMedia(_ query: SearchQuery) async throws -> SearchPage {
-        try await dbQueue.read { db in
+        let useFTS = hasFTS5
+        return try await dbQueue.read { db in
             var clauses: [String] = []
             var values: [DatabaseValueConvertible] = []
 
             if let kindValue = query.kind.databaseFilterValue {
-                clauses.append("LOWER(m.type) = ?")
+                clauses.append("m.type = ?")
                 values.append(kindValue)
             }
 
             if query.playableOnly {
                 clauses.append("LOWER(COALESCE(m.format, '')) IN ('mp3', 'mp4', 'pdf')")
+                clauses.append(Self.allowedURLPredicate)
             }
 
             if let rawLang = query.language?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -368,7 +362,7 @@ public final class CatalogueStore: Sendable {
                 case "my", "my-mm", "myanmar": normalizedLang = "myanmar"
                 default: normalizedLang = rawLang.lowercased()
                 }
-                clauses.append("LOWER(m.language) = LOWER(?)")
+                clauses.append("m.language = ?")
                 values.append(normalizedLang)
             }
 
@@ -383,19 +377,26 @@ public final class CatalogueStore: Sendable {
             }
 
             let cleanedText = MyanmarText.normalize(query.text)
-            if !cleanedText.isEmpty {
+            let ftsQuery = useFTS ? Self.makeFTS5Query(from: cleanedText) : nil
+            let ftsJoin = ftsQuery != nil ? "INNER JOIN media_fts ON media_fts.rowid = m.id" : ""
+
+            if let ftsQuery {
+                clauses.append("media_fts MATCH ?")
+                values.append(ftsQuery)
+            } else if !cleanedText.isEmpty {
                 let pattern = "%\(cleanedText)%"
-                let clause = "(LOWER(m.title) LIKE LOWER(?) "
-                    + "OR LOWER(COALESCE(m.title_myanmar, '')) LIKE LOWER(?) "
-                    + "OR LOWER(COALESCE(t.name, '')) LIKE LOWER(?))"
-                clauses.append(clause)
+                clauses.append(
+                    "(LOWER(m.title) LIKE LOWER(?) "
+                        + "OR LOWER(COALESCE(m.title_myanmar, '')) LIKE LOWER(?) "
+                        + "OR LOWER(COALESCE(t.name, '')) LIKE LOWER(?))"
+                )
                 values.append(pattern)
                 values.append(pattern)
                 values.append(pattern)
             }
 
             let whereClause = clauses.isEmpty ? "" : "WHERE " + clauses.joined(separator: " AND ")
-            let countSQL = "SELECT COUNT(*) FROM media m LEFT JOIN teachers t ON t.id = m.teacher_id \(whereClause)"
+            let countSQL = "SELECT COUNT(*) FROM media m LEFT JOIN teachers t ON t.id = m.teacher_id \(ftsJoin) \(whereClause)"
             let total = try Int.fetchOne(db, sql: countSQL, arguments: StatementArguments(values)) ?? 0
 
             let limit = query.limit <= 0 ? 100 : min(query.limit, 500)
@@ -404,14 +405,14 @@ public final class CatalogueStore: Sendable {
             listValues.append(limit)
             listValues.append(offset)
 
+            let orderBy = ftsQuery != nil ? "bm25(media_fts), m.id ASC" : "m.id ASC"
             let listSQL = """
-            SELECT m.id, m.title, m.title_myanmar, COALESCE(m.format, '') AS format,
-                   m.language, m.url, m.file_size, m.duration, m.date_recorded,
-                   m.location, m.teacher_id, COALESCE(t.name, '') AS teacher_name, m.type
+            \(Self.mediaSelectColumns)
             FROM media m
             LEFT JOIN teachers t ON t.id = m.teacher_id
+            \(ftsJoin)
             \(whereClause)
-            ORDER BY m.id ASC
+            ORDER BY \(orderBy)
             LIMIT ? OFFSET ?
             """
             let rows = try Row.fetchAll(db, sql: listSQL, arguments: StatementArguments(listValues))
@@ -424,9 +425,7 @@ public final class CatalogueStore: Sendable {
             let row = try Row.fetchOne(
                 db,
                 sql: """
-                SELECT m.id, m.title, m.title_myanmar, COALESCE(m.format, '') AS format,
-                       m.language, m.url, m.file_size, m.duration, m.date_recorded,
-                       m.location, m.teacher_id, COALESCE(t.name, '') AS teacher_name, m.type
+                \(Self.mediaSelectColumns)
                 FROM media m
                 LEFT JOIN teachers t ON t.id = m.teacher_id
                 WHERE m.id = ?
@@ -442,9 +441,7 @@ public final class CatalogueStore: Sendable {
         return try await dbQueue.read { db in
             let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ", ")
             let sql = """
-            SELECT m.id, m.title, m.title_myanmar, COALESCE(m.format, '') AS format,
-                   m.language, m.url, m.file_size, m.duration, m.date_recorded,
-                   m.location, m.teacher_id, COALESCE(t.name, '') AS teacher_name, m.type
+            \(Self.mediaSelectColumns)
             FROM media m
             LEFT JOIN teachers t ON t.id = m.teacher_id
             WHERE m.id IN (\(placeholders))
@@ -478,45 +475,6 @@ public final class CatalogueStore: Sendable {
             teachers: Array((try await teacherMatches).prefix(limit)),
             collections: try await collectionMatches,
             talks: try await talkMatches.items
-        )
-    }
-
-    private static func mapTeacher(_ row: Row) -> Teacher {
-        let id: Int64 = row["id"]
-        return Teacher(
-            id: id,
-            name: MyanmarText.normalizedOr(row["name"] ?? "", fallback: "Unknown Teacher"),
-            nameMyanmar: MyanmarText.optionalNormalized(row["name_myanmar"]),
-            talkCount: row["talk_count"],
-            isFeatured: FeaturedTeachers.isFeatured(id)
-        )
-    }
-
-    private static func mapCollection(_ row: Row) -> CollectionSummary {
-        CollectionSummary(
-            id: row["id"],
-            name: MyanmarText.normalizedOr(row["name"] ?? "", fallback: "Untitled Collection"),
-            teacherId: row["teacher_id"],
-            teacherName: MyanmarText.normalizedOr(row["teacher_name"] ?? "", fallback: "Various Teachers"),
-            talkCount: row["talk_count"]
-        )
-    }
-
-    private static func mapTalk(_ row: Row) -> Talk {
-        Talk(
-            id: row["id"],
-            title: MyanmarText.normalizedOr(row["title"] ?? "", fallback: "Untitled Talk"),
-            titleMyanmar: MyanmarText.optionalNormalized(row["title_myanmar"]),
-            format: MyanmarText.normalize(row["format"] ?? ""),
-            language: MyanmarText.normalizedOr(row["language"] ?? "", fallback: "my"),
-            url: (row["url"] as String? ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
-            fileSize: row["file_size"],
-            duration: MyanmarText.optionalNormalized(row["duration"]),
-            dateRecorded: MyanmarText.optionalNormalized(row["date_recorded"]),
-            location: MyanmarText.optionalNormalized(row["location"]),
-            teacherId: row["teacher_id"],
-            teacherName: MyanmarText.normalizedOr(row["teacher_name"] ?? "", fallback: "Unknown Teacher"),
-            mediaType: MyanmarText.normalize(row["type"] ?? "")
         )
     }
 }

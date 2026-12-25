@@ -42,18 +42,18 @@ public enum BaganTheme {
         hoverWash: Color(hex: 0xEBE6DA),
         scrubberTrack: Color(hex: 0xDFD9CC),
         ink: Color(hex: 0x1A1918),
-        inkMuted: Color(hex: 0x635E57),
-        inkSubtle: Color(hex: 0x8A8378),
-        lacquer: Color(hex: 0xB24A2B),
-        lacquerStrong: Color(hex: 0x8F371D),
+        inkMuted: Color(hex: 0x57524B),
+        inkSubtle: Color(hex: 0x6E685F),
+        lacquer: Color(hex: 0x9E3D20),
+        lacquerStrong: Color(hex: 0x7E2E16),
         lacquerSoft: Color(hex: 0xF5E4DC),
         onLacquer: Color(hex: 0xFAF8F3),
-        gold: Color(hex: 0x9A742B),
+        gold: Color(hex: 0x7A5A1E),
         goldSoft: Color(hex: 0xF4ECDB),
-        sage: Color(hex: 0x4E6E58),
+        sage: Color(hex: 0x3E5A47),
         sageSoft: Color(hex: 0xE4EFE7),
         rule: Color(hex: 0xE3DDD2),
-        danger: Color(hex: 0xA63329),
+        danger: Color(hex: 0x962B22),
         dangerSoft: Color(hex: 0xF8E2DF)
     )
 
@@ -64,8 +64,8 @@ public enum BaganTheme {
         hoverWash: Color(hex: 0x2E2924),
         scrubberTrack: Color(hex: 0x3A342D),
         ink: Color(hex: 0xF3EFE8),
-        inkMuted: Color(hex: 0xA69E92),
-        inkSubtle: Color(hex: 0x7E776C),
+        inkMuted: Color(hex: 0xB2AA9E),
+        inkSubtle: Color(hex: 0x968E82),
         lacquer: Color(hex: 0xE38A6B),
         lacquerStrong: Color(hex: 0xF0A58B),
         lacquerSoft: Color(hex: 0x3A241C),
@@ -113,7 +113,7 @@ public enum BaganTheme {
 
     // MARK: - Typography
 
-    public static let serifFontName = "SourceSerif4-SemiBold"
+    public static let serifFontFamily = "Source Serif 4"
 
     public static func registerBundledFonts() {
         guard let url = Bundle.main.url(forResource: "source-serif-4-latin", withExtension: "ttf", subdirectory: "Fonts")
@@ -124,15 +124,15 @@ public enum BaganTheme {
     }
 
     public static func displayFont(size: CGFloat = 28) -> Font {
-        .custom("Source Serif 4", size: size, relativeTo: .largeTitle).weight(.semibold)
+        .custom(serifFontFamily, size: size, relativeTo: .largeTitle).weight(.semibold)
     }
 
     public static func headingFont(size: CGFloat = 22) -> Font {
-        .custom("Source Serif 4", size: size, relativeTo: .title2).weight(.semibold)
+        .custom(serifFontFamily, size: size, relativeTo: .title2).weight(.semibold)
     }
 
     public static func monogramFont(size: CGFloat) -> Font {
-        .custom("Source Serif 4", size: size).weight(.semibold)
+        .custom(serifFontFamily, size: size, relativeTo: .headline).weight(.semibold)
     }
 }
 
@@ -143,6 +143,7 @@ public struct BaganPrimaryButtonStyle: ButtonStyle {
     public var compact: Bool = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(compact: Bool = false) {
         self.compact = compact
@@ -160,8 +161,8 @@ public struct BaganPrimaryButtonStyle: ButtonStyle {
                     .opacity(isEnabled ? 1 : 0.45),
                 in: RoundedRectangle(cornerRadius: compact ? 8 : 10, style: .continuous)
             )
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.98 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
     }
 }
 
@@ -170,6 +171,7 @@ public struct BaganSecondaryButtonStyle: ButtonStyle {
     public var compact: Bool = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(compact: Bool = false) {
         self.compact = compact
@@ -190,8 +192,8 @@ public struct BaganSecondaryButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: compact ? 8 : 10, style: .continuous)
                     .strokeBorder(palette.rule, lineWidth: 1)
             )
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.98 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
     }
 }
 

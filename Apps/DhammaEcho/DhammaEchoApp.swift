@@ -88,6 +88,7 @@ struct DhammaEchoApp: App {
         WindowGroup {
             RootShellView(model: model)
                 .preferredColorScheme(model.userState.settings.theme.preferredColorScheme)
+                .environment(\.locale, model.userState.settings.appLanguage.locale)
                 .task {
                     #if os(iOS)
                     appDelegate.downloadManager = model.downloadManager
@@ -143,6 +144,7 @@ struct DhammaEchoApp: App {
         Settings {
             SettingsView(model: model)
                 .preferredColorScheme(model.userState.settings.theme.preferredColorScheme)
+                .environment(\.locale, model.userState.settings.appLanguage.locale)
                 .frame(minWidth: 560, minHeight: 500)
         }
         #endif
@@ -160,6 +162,7 @@ struct RootShellView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let palette = BaganTheme.palette(for: colorScheme)
@@ -198,7 +201,7 @@ struct RootShellView: View {
                 toastBanner(message: toast, palette: palette)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: model.toastMessage)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: model.toastMessage)
         .sheet(isPresented: $model.isNowPlayingPresented) { NowPlayingSheetView(model: model) }
         .sheet(isPresented: $model.isQueuePresented) { QueueSheetView(model: model) }
         .sheet(isPresented: $model.isVideoPresented) { VideoPlayerSheetView(model: model) }
@@ -268,7 +271,11 @@ struct RootShellView: View {
         #else
         .padding(.top, 10)
         #endif
-        .transition(.move(edge: toastAlignment == .bottom ? .bottom : .top).combined(with: .opacity))
+        .transition(
+            reduceMotion
+                ? .opacity
+                : .move(edge: toastAlignment == .bottom ? .bottom : .top).combined(with: .opacity)
+        )
     }
 
     private func navigateToTeacher(_ teacher: Teacher) {
@@ -320,13 +327,7 @@ struct RootShellView: View {
                 .navigationSplitViewColumnWidth(min: 210, ideal: 232, max: 270)
             } detail: {
                 NavigationStack(path: $navigationPath) {
-                    routeDestination(model.selectedRoute)
-                        .navigationDestination(for: Teacher.self) { teacher in
-                            TeacherDetailView(teacherId: teacher.id, model: model)
-                        }
-                        .navigationDestination(for: CollectionSummary.self) { col in
-                            CollectionDetailView(collectionId: col.id, model: model)
-                        }
+                    withCatalogueDestinations(routeDestination(model.selectedRoute))
                         .toolbar {
                             ToolbarItemGroup(placement: .primaryAction) {
                                 Button {
@@ -378,9 +379,11 @@ struct RootShellView: View {
         TabView(selection: $model.selectedRoute) {
             Tab("Home", systemImage: "house", value: AppRoute.home) {
                 NavigationStack(path: $homePath) {
-                    HomeView(model: model) { teacher in
-                        homePath.append(teacher)
-                    }
+                    withCatalogueDestinations(
+                        HomeView(model: model) { teacher in
+                            homePath.append(teacher)
+                        }
+                    )
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             NavigationLink(value: MobileSettingsRoute.main) {
@@ -391,12 +394,6 @@ struct RootShellView: View {
                     }
                     .navigationDestination(for: MobileSettingsRoute.self) { _ in
                         SettingsView(model: model)
-                    }
-                    .navigationDestination(for: Teacher.self) { teacher in
-                        TeacherDetailView(teacherId: teacher.id, model: model)
-                    }
-                    .navigationDestination(for: CollectionSummary.self) { col in
-                        CollectionDetailView(collectionId: col.id, model: model)
                     }
                 }
             }
@@ -456,13 +453,7 @@ struct RootShellView: View {
                 .navigationTitle("Dhamma Echo")
             } detail: {
                 NavigationStack(path: $navigationPath) {
-                    routeDestination(model.selectedRoute)
-                        .navigationDestination(for: Teacher.self) { teacher in
-                            TeacherDetailView(teacherId: teacher.id, model: model)
-                        }
-                        .navigationDestination(for: CollectionSummary.self) { col in
-                            CollectionDetailView(collectionId: col.id, model: model)
-                        }
+                    withCatalogueDestinations(routeDestination(model.selectedRoute))
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button {

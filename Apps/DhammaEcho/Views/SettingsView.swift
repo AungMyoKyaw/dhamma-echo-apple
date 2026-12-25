@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Bindable var model: AppModel
+    @State private var showAttributionSheet = false
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -21,6 +22,18 @@ struct SettingsView: View {
                 ) {
                     ForEach(ThemePreference.allCases) { theme in
                         Text(theme.label).tag(theme)
+                    }
+                }
+
+                Picker(
+                    "App Language",
+                    selection: Binding(
+                        get: { settings.appLanguage },
+                        set: { newValue in model.updateSettings { $0.appLanguage = newValue } }
+                    )
+                ) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        Text(lang.label).tag(lang)
                     }
                 }
             }
@@ -61,6 +74,14 @@ struct SettingsView: View {
                         Text("\(count) talks").tag(count)
                     }
                 }
+
+                Toggle(
+                    "Include Archival Formats",
+                    isOn: Binding(
+                        get: { settings.includeArchivalFormats },
+                        set: { enabled in model.updateSettings { $0.includeArchivalFormats = enabled } }
+                    )
+                )
             }
 
             Section {
@@ -71,20 +92,21 @@ struct SettingsView: View {
                         set: { enabled in model.updateSettings { $0.iCloudSyncEnabled = enabled } }
                     )
                 )
+                .disabled(model.isUsingFallbackMemoryStore)
 
                 HStack {
                     Text("Sync Status")
                     Spacer()
                     HStack(spacing: 6) {
                         Circle()
-                            .fill(settings.iCloudSyncEnabled ? palette.sage : palette.inkSubtle)
+                            .fill(settings.iCloudSyncEnabled && !model.isUsingFallbackMemoryStore ? palette.sage : palette.inkSubtle)
                             .frame(width: 7, height: 7)
                         Text(model.syncManager.status.label)
                             .foregroundStyle(palette.inkMuted)
                     }
                 }
 
-                if settings.iCloudSyncEnabled {
+                if settings.iCloudSyncEnabled && !model.isUsingFallbackMemoryStore {
                     Button("Sync Now", systemImage: "arrow.triangle.2.circlepath") {
                         Task { await model.syncManager.syncNow() }
                     }
@@ -109,6 +131,22 @@ struct SettingsView: View {
                 }
                 .padding(.vertical, 4)
 
+                if let privacyURL = URL(string: "https://aungmyokyaw.com/apps/dhamma-echo/privacy") {
+                    Link(destination: privacyURL) {
+                        Label("Privacy Policy", systemImage: "hand.raised")
+                    }
+                }
+
+                if let supportURL = URL(string: "https://aungmyokyaw.com/apps/dhamma-echo/support") {
+                    Link(destination: supportURL) {
+                        Label("Support & FAQ", systemImage: "questionmark.circle")
+                    }
+                }
+
+                Button("Catalogue Attribution & Rights", systemImage: "doc.text") {
+                    showAttributionSheet = true
+                }
+
                 HStack {
                     Text("Catalogue Index")
                     Spacer()
@@ -126,5 +164,55 @@ struct SettingsView: View {
         #endif
         .background(palette.paper)
         .navigationTitle("Settings")
+        .sheet(isPresented: $showAttributionSheet) {
+            CatalogueAttributionSheet()
+        }
+    }
+}
+
+private struct CatalogueAttributionSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = BaganTheme.palette(for: colorScheme)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Catalogue & Media Rights")
+                        .font(BaganTheme.headingFont(size: 20))
+                        .foregroundStyle(palette.ink)
+                    Text(
+                        "The PolyForm Noncommercial License 1.0.0 applies only to Dhamma Echo's source code "
+                            + "and original project assets."
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(palette.inkMuted)
+                    Text(
+                        "It does not grant rights to Resources/dhamma.db, catalogue metadata, teacher names or "
+                            + "descriptions, remote audio/video files, or the underlying teachings and recordings. "
+                            + "Please confirm redistribution permission and honor attribution requirements of the "
+                            + "relevant content owners before publishing."
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(palette.inkMuted)
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(palette.paper)
+            .navigationTitle("Attribution")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 320)
+        #endif
     }
 }

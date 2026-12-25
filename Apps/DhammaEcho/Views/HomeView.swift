@@ -89,11 +89,15 @@ struct HomeView: View {
     }
 
     private func catalogueQuickBar(palette: BaganTheme.Palette) -> some View {
+        let includeArchival = model.userState.settings.includeArchivalFormats
+        let audioTotal = includeArchival ? model.summary.audioCount : model.summary.playableAudioCount
+        let videoTotal = includeArchival ? model.summary.videoCount : model.summary.playableVideoCount
+        let ebookTotal = includeArchival ? model.summary.ebookCount : model.summary.playableEbookCount
         let tiles: [CatalogueTile] = [
             CatalogueTile(
                 id: "audio",
                 label: "Audio Talks",
-                count: DhammaFormatting.formatNumber(model.summary.audioCount),
+                count: DhammaFormatting.formatNumber(audioTotal),
                 icon: "waveform",
                 accent: palette.gold,
                 tintSoft: palette.goldSoft,
@@ -102,7 +106,7 @@ struct HomeView: View {
             CatalogueTile(
                 id: "video",
                 label: "Videos",
-                count: DhammaFormatting.formatNumber(model.summary.videoCount),
+                count: DhammaFormatting.formatNumber(videoTotal),
                 icon: "play.rectangle",
                 accent: palette.lacquer,
                 tintSoft: palette.lacquerSoft,
@@ -111,7 +115,7 @@ struct HomeView: View {
             CatalogueTile(
                 id: "ebooks",
                 label: "eBooks",
-                count: DhammaFormatting.formatNumber(model.summary.ebookCount),
+                count: DhammaFormatting.formatNumber(ebookTotal),
                 icon: "book.closed",
                 accent: palette.sage,
                 tintSoft: palette.sageSoft,
@@ -252,7 +256,7 @@ struct HomeView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(talk.displayTitle)
-                    .font(.system(size: isCompactWidth ? 15 : 16, weight: .semibold))
+                    .font((isCompactWidth ? Font.subheadline : Font.callout).weight(.semibold))
                     .foregroundStyle(palette.ink)
                     .lineSpacing(4)
                     .lineLimit(2)
@@ -447,7 +451,7 @@ private struct FeaturedTeacherCard: View {
                 )
 
                 Text(teacher.name)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.ink)
                     .lineSpacing(3)
                     .lineLimit(2)

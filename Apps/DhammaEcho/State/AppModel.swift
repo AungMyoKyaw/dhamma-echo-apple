@@ -312,15 +312,23 @@ public final class AppModel {
         let playableIds = talks.filter(\.isPlayableNatively).map(\.id)
         guard !playableIds.isEmpty else { return }
         var existing = userState.queue
-        let existingSet = Set(existing)
-        for id in playableIds where !existingSet.contains(id) {
+        var seen = Set(existing)
+        var addedCount = 0
+        for id in playableIds where seen.insert(id).inserted {
             existing.append(id)
+            addedCount += 1
+        }
+        guard addedCount > 0 else {
+            showToast("All talks already in queue.")
+            return
         }
         Task {
             try? await stateStore.setQueue(existing)
             await refreshUserState()
-            await syncManager.schedulePendingChanges()
-            showToast("Queued \(playableIds.count) talks.")
+            if !isUsingFallbackMemoryStore {
+                await syncManager.schedulePendingChanges()
+            }
+            showToast("Queued \(addedCount) talks.")
         }
     }
 

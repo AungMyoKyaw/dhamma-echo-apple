@@ -72,10 +72,10 @@ struct TeachersView: View {
 
     private func filterHeader(palette: BaganTheme.Palette) -> some View {
         HStack(spacing: 8) {
-            filterPill(title: "All Teachers", selected: !featuredOnly, palette: palette) {
+            BaganFilterPill(title: "All Teachers", isActive: !featuredOnly) {
                 featuredOnly = false
             }
-            filterPill(title: "Featured", systemImage: "star.fill", selected: featuredOnly, palette: palette) {
+            BaganFilterPill(title: "Featured", systemImage: "star.fill", isActive: featuredOnly) {
                 featuredOnly = true
             }
             Spacer()
@@ -85,29 +85,6 @@ struct TeachersView: View {
         }
         .frame(maxWidth: 1160)
         .frame(maxWidth: .infinity)
-    }
-
-    private func filterPill(
-        title: String,
-        systemImage: String? = nil,
-        selected: Bool,
-        palette: BaganTheme.Palette,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                if let systemImage {
-                    Image(systemName: systemImage).font(.caption2)
-                }
-                Text(title).font(.caption.weight(.semibold))
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(selected ? palette.lacquer : palette.surface, in: Capsule())
-            .foregroundStyle(selected ? palette.onLacquer : palette.inkMuted)
-            .overlay(Capsule().strokeBorder(selected ? palette.lacquer : palette.rule, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
     }
 
     private func loadTeachers() async {

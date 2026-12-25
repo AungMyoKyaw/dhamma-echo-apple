@@ -113,31 +113,13 @@ struct CollectionsView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(CollectionSortOrder.allCases) { option in
-                    let isSelected = sortOrder == option
-                    Button {
+                    BaganFilterPill(
+                        title: option.label,
+                        systemImage: option == .featured ? "star.fill" : nil,
+                        isActive: sortOrder == option
+                    ) {
                         sortOrder = option
-                    } label: {
-                        HStack(spacing: 5) {
-                            if option == .featured {
-                                Image(systemName: "star.fill")
-                                    .font(.caption2)
-                            }
-                            Text(option.label)
-                                .font(.caption.weight(.semibold))
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(
-                            isSelected ? palette.lacquer : palette.surface,
-                            in: Capsule()
-                        )
-                        .foregroundStyle(isSelected ? palette.onLacquer : palette.inkMuted)
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(isSelected ? palette.lacquer : palette.rule, lineWidth: 1)
-                        )
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .frame(maxWidth: 1160, alignment: .leading)

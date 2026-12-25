@@ -61,7 +61,7 @@ struct FormatBadgeView: View {
         }()
 
         Text(talk.formatBadge)
-            .font(.system(size: 10, weight: .semibold, design: .rounded))
+            .font(.caption2.weight(.semibold))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(colors.bg, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
@@ -218,7 +218,7 @@ struct TalkRowView: View {
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(talk.displayTitle)
-                    .font(.system(size: 14, weight: isActive ? .semibold : .medium))
+                    .font(.subheadline.weight(isActive ? .semibold : .medium))
                     .foregroundStyle(isActive ? palette.lacquer : palette.ink)
                     .lineSpacing(4)
                     .lineLimit(2)
@@ -273,7 +273,12 @@ struct TalkRowView: View {
     }
 
     private func playButton(palette: BaganTheme.Palette, isActive: Bool, canOpen: Bool) -> some View {
-        Button {
+        #if os(iOS)
+        let minHit: CGFloat = 44
+        #else
+        let minHit: CGFloat = 38
+        #endif
+        return Button {
             model.toggleOrPlay(talk: talk)
         } label: {
             ZStack {
@@ -286,11 +291,11 @@ struct TalkRowView: View {
                         .tint(palette.onLacquer)
                 } else {
                     Image(systemName: playIconName(isActive: isActive))
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(isActive ? palette.onLacquer : iconTint(palette: palette))
                 }
             }
-            .frame(minWidth: 38, minHeight: 38)
+            .frame(minWidth: minHit, minHeight: minHit)
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -340,13 +345,18 @@ struct TalkRowView: View {
         downloadRecord: DownloadRecord?,
         downloadProgress: Double?
     ) -> some View {
-        HStack(spacing: 4) {
+        #if os(iOS)
+        let actionSize: CGFloat = 44
+        #else
+        let actionSize: CGFloat = 34
+        #endif
+        return HStack(spacing: 4) {
             if let progress = downloadProgress {
                 ProgressView(value: progress)
                     .progressViewStyle(.circular)
                     .controlSize(.small)
                     .tint(palette.sage)
-                    .frame(width: 32, height: 32)
+                    .frame(width: actionSize, height: actionSize)
             } else if talk.isDownloadable {
                 Button {
                     if let existing = downloadRecord {
@@ -356,9 +366,9 @@ struct TalkRowView: View {
                     }
                 } label: {
                     Image(systemName: downloadRecord != nil ? "checkmark.circle.fill" : "arrow.down.circle")
-                        .font(.system(size: 15))
+                        .font(.callout)
                         .foregroundStyle(downloadRecord != nil ? palette.sage : palette.inkSubtle)
-                        .frame(width: 34, height: 34)
+                        .frame(width: actionSize, height: actionSize)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -370,9 +380,9 @@ struct TalkRowView: View {
                 model.toggleFavorite(talkId: talk.id)
             } label: {
                 Image(systemName: isFav ? "heart.fill" : "heart")
-                    .font(.system(size: 15))
+                    .font(.callout)
                     .foregroundStyle(isFav ? palette.lacquer : palette.inkSubtle)
-                    .frame(width: 34, height: 34)
+                    .frame(width: actionSize, height: actionSize)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -383,9 +393,9 @@ struct TalkRowView: View {
                 talkMenuItems(isFav: isFav, downloadRecord: downloadRecord)
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 14))
+                    .font(.subheadline)
                     .foregroundStyle(palette.inkSubtle)
-                    .frame(width: 34, height: 34)
+                    .frame(width: actionSize, height: actionSize)
                     .contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)

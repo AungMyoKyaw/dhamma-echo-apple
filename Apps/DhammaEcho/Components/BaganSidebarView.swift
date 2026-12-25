@@ -74,7 +74,7 @@ struct BaganSidebarView: View {
                 Spacer()
                 #if os(macOS)
                 Text("⌘K")
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(palette.inkSubtle)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 2)
@@ -99,7 +99,7 @@ struct BaganSidebarView: View {
     private func sidebarSection(title: String, routes: [AppRoute], palette: BaganTheme.Palette) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title.uppercased())
-                .font(.system(size: 10, weight: .semibold))
+                .font(.caption2.weight(.semibold))
                 .tracking(0.6)
                 .foregroundStyle(palette.inkSubtle)
                 .padding(.horizontal, 10)
@@ -138,7 +138,7 @@ private struct SidebarRowButton: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: route.systemImage)
-                    .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
+                    .font(.subheadline.weight(isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? palette.lacquer : palette.inkMuted)
                     .frame(width: 20)
 

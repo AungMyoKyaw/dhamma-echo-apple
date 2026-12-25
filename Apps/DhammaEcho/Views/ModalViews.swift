@@ -247,9 +247,9 @@ struct QueueSheetView: View {
                                     .font(.caption)
                                     .foregroundStyle(palette.inkMuted)
                             } else {
-                                ForEach(model.queueTalks) { talk in
+                                ForEach(Array(model.queueTalks.enumerated()), id: \.element.id) { index, talk in
                                     Button {
-                                        model.play(talk: talk)
+                                        model.playFromQueue(at: index)
                                     } label: {
                                         HStack(spacing: 10) {
                                             if let teacherId = talk.teacherId {

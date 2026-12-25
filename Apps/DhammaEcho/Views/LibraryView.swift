@@ -245,7 +245,7 @@ struct LibraryView: View {
                 .buttonStyle(.plain)
             }
 
-            LazyVStack(spacing: 8) {
+            List {
                 ForEach(Array(model.queueTalks.enumerated()), id: \.element.id) { index, talk in
                     HStack(spacing: 8) {
                         TalkRowView(talk: talk, model: model, trackNumber: index + 1)
@@ -253,17 +253,29 @@ struct LibraryView: View {
                             model.removeFromQueue(at: IndexSet(integer: index))
                         } label: {
                             Image(systemName: "xmark.circle")
-                                .font(.system(size: 16))
+                                .font(.callout)
                                 .foregroundStyle(palette.inkSubtle)
-                                .frame(width: 34, height: 34)
+                                .frame(minWidth: 36, minHeight: 36)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .help("Remove from queue")
                         .accessibilityLabel("Remove \(talk.displayTitle) from queue")
                     }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
+                .onMove { source, destination in
+                    model.moveQueue(from: source, to: destination)
+                }
+                .onDelete { offsets in
+                    model.removeFromQueue(at: offsets)
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .frame(minHeight: CGFloat(max(model.queueTalks.count, 1)) * 78)
         }
     }
 }

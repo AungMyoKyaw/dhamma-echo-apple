@@ -293,6 +293,9 @@ public struct CatalogueSummary: Equatable, Sendable {
     public let audioCount: Int
     public let videoCount: Int
     public let ebookCount: Int
+    public let playableAudioCount: Int
+    public let playableVideoCount: Int
+    public let playableEbookCount: Int
     public let teacherCount: Int
     public let collectionCount: Int
 
@@ -301,6 +304,9 @@ public struct CatalogueSummary: Equatable, Sendable {
         audioCount: 0,
         videoCount: 0,
         ebookCount: 0,
+        playableAudioCount: 0,
+        playableVideoCount: 0,
+        playableEbookCount: 0,
         teacherCount: 0,
         collectionCount: 0
     )
@@ -310,6 +316,9 @@ public struct CatalogueSummary: Equatable, Sendable {
         audioCount: Int,
         videoCount: Int,
         ebookCount: Int,
+        playableAudioCount: Int? = nil,
+        playableVideoCount: Int? = nil,
+        playableEbookCount: Int? = nil,
         teacherCount: Int,
         collectionCount: Int
     ) {
@@ -317,6 +326,9 @@ public struct CatalogueSummary: Equatable, Sendable {
         self.audioCount = audioCount
         self.videoCount = videoCount
         self.ebookCount = ebookCount
+        self.playableAudioCount = playableAudioCount ?? audioCount
+        self.playableVideoCount = playableVideoCount ?? videoCount
+        self.playableEbookCount = playableEbookCount ?? ebookCount
         self.teacherCount = teacherCount
         self.collectionCount = collectionCount
     }

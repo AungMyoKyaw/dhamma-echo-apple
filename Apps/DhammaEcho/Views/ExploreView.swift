@@ -7,7 +7,8 @@ struct ExploreView: View {
     @State private var selectedKind: MediaKind = .all
     @State private var selectedLanguage: String?
     @State private var selectedCategoryId: Int64?
-    @State private var playableOnly = false
+    @State private var playableOnly = true
+    @State private var didInitializePlayableDefault = false
     @State private var page: SearchPage = .empty
     @State private var isLoading = false
     @State private var errorMessage: String?
@@ -104,6 +105,10 @@ struct ExploreView: View {
         .navigationTitle("Explore")
         .searchable(text: $searchText, prompt: "Search talks, Myanmar titles, or teachers")
         .onAppear {
+            if !didInitializePlayableDefault {
+                playableOnly = !model.userState.settings.includeArchivalFormats
+                didInitializePlayableDefault = true
+            }
             consumePendingKind()
             #if DEBUG
             if !model.scenarioExploreSearch.isEmpty { searchText = model.scenarioExploreSearch }
@@ -218,13 +223,12 @@ struct ExploreView: View {
             Button {
                 playableOnly.toggle()
             } label: {
-                filterChipLabel(
+                BaganFilterPill(
                     title: "Playable Only",
                     systemImage: playableOnly ? "checkmark.circle.fill" : "play.circle",
                     isActive: playableOnly,
-                    activeTint: palette.sage,
-                    activeSoft: palette.sageSoft,
-                    palette: palette
+                    activeFill: palette.sageSoft,
+                    activeForeground: palette.sage
                 )
             }
             .buttonStyle(.plain)
@@ -286,7 +290,7 @@ struct ExploreView: View {
         selectedKind = .all
         selectedLanguage = nil
         selectedCategoryId = nil
-        playableOnly = false
+        playableOnly = !model.userState.settings.includeArchivalFormats
     }
 
     private func loadPage(reset: Bool) async {
