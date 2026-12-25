@@ -257,6 +257,9 @@ schemes:
         DhammaEcho: all
     run:
       config: Debug
+      executable: DhammaEcho
+    profile:
+      config: Release
     test:
       targets:
         - DhammaEchoUITests
@@ -270,5 +273,8 @@ schemes:
         DhammaEchoWatchWidgets: all
     run:
       config: Debug
+      executable: DhammaEchoWatch
+    profile:
+      config: Release
     archive:
       config: Release

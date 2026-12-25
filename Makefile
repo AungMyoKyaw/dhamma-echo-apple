@@ -1,4 +1,4 @@
-.PHONY: generate test lint build-macos build-ios build-watch package-dmg install-local verify
+.PHONY: generate test lint build-macos build-ios build-watch package-dmg install-local clean verify
 
 generate:
 	xcodegen generate
@@ -22,8 +22,11 @@ package-dmg:
 	./scripts/package-macos-dmg.sh
 
 install-local:
-	xcodebuild -project DhammaEcho.xcodeproj -scheme DhammaEcho -destination 'platform=macOS' -configuration Release -derivedDataPath build/local-release build
+	xcodebuild -project DhammaEcho.xcodeproj -scheme DhammaEcho -destination 'platform=macOS' -configuration Release -derivedDataPath /tmp/DhammaEcho-LocalRelease build
 	rm -rf "/Applications/Dhamma Echo.app"
-	cp -R "build/local-release/Build/Products/Release/Dhamma Echo.app" "/Applications/Dhamma Echo.app"
+	cp -R "/tmp/DhammaEcho-LocalRelease/Build/Products/Release/Dhamma Echo.app" "/Applications/Dhamma Echo.app"
+
+clean:
+	rm -rf build Packages/DhammaCore/.build /tmp/DhammaEcho-LocalRelease /tmp/DhammaEcho-DerivedData /tmp/DhammaEcho-DMG
 
 verify: test lint build-macos build-ios build-watch
