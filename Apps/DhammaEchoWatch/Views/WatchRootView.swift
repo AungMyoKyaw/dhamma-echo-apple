@@ -1,9 +1,23 @@
 import DhammaCore
 import SwiftUI
+#if os(watchOS)
+import WatchKit
+#endif
+
+#if os(watchOS)
+private struct WatchVolumeControlView: WKInterfaceObjectRepresentable {
+    func makeWKInterfaceObject(context: Context) -> WKInterfaceVolumeControl {
+        WKInterfaceVolumeControl(origin: .local)
+    }
+
+    func updateWKInterfaceObject(_ wkInterfaceObject: WKInterfaceVolumeControl, context: Context) {}
+}
+#endif
 
 struct WatchRootView: View {
     @Bindable var model: WatchAppModel
     @State private var selectedTab = 0
+    @State private var showSleepSheet = false
 
     private let lacquer = Color(red: 0.89, green: 0.54, blue: 0.42)
     private let gold = Color(red: 0.83, green: 0.69, blue: 0.42)
@@ -22,6 +36,12 @@ struct WatchRootView: View {
             #endif
         }
         .tint(lacquer)
+        .sheet(isPresented: $showSleepSheet) {
+            sleepTimerSheet
+        }
+        .onChange(of: model.connectivity.syncedSnapshot.generatedAt) { _, _ in
+            model.applySyncedDefaults()
+        }
         #if DEBUG
         .onAppear {
             if WatchScenarioRunner.currentScenarioID != nil {
@@ -33,17 +53,12 @@ struct WatchRootView: View {
 
     private var pagerTabs: some View {
         TabView(selection: $selectedTab) {
-            nowPlayingTab
-                .tag(0)
-            onWatchTab
-                .tag(1)
-            libraryTab
-                .tag(2)
+            nowPlayingTab.tag(0)
+            onWatchTab.tag(1)
+            libraryTab.tag(2)
         }
         .tabViewStyle(.verticalPage)
     }
-
-    // MARK: - Page 1: Now Playing
 
     private var nowPlayingTab: some View {
         let activeTitle: String = {
@@ -69,110 +84,161 @@ struct WatchRootView: View {
             : model.playback.isPlaying
 
         return NavigationStack {
-            VStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    ForEach(WatchOutputTarget.allCases) { target in
-                        let selected = model.outputTarget == target
-                        Button {
-                            model.outputTarget = target
-                        } label: {
-                            Text(target.rawValue)
-                                .font(.caption2.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 4)
-                                .background(
-                                    selected ? lacquer : Color.white.opacity(0.12),
-                                    in: Capsule()
-                                )
-                                .foregroundStyle(selected ? Color.black : Color.white)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+            ScrollView {
+                VStack(spacing: 8) {
+                    outputTargetPicker
 
-                VStack(spacing: 2) {
-                    Text(activeTitle)
-                        .font(.headline)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                    Text(activeTeacher)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                if model.outputTarget == .onWatch && model.playback.duration > 0 {
-                    ProgressView(value: model.playback.currentTime, total: max(model.playback.duration, 1))
-                        .tint(lacquer)
-                }
-
-                HStack(spacing: 16) {
-                    Button {
-                        model.triggerSkip(by: -15)
-                    } label: {
-                        Image(systemName: "gobackward.15")
-                            .font(.title3)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        model.triggerPlayPause()
-                    } label: {
-                        ZStack {
-                            Circle()
-                                .fill(lacquer)
-                                .frame(width: 44, height: 44)
-                            if model.playback.isBuffering && model.outputTarget == .onWatch {
-                                ProgressView().tint(.black)
-                            } else {
-                                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                    .font(.title3)
-                                    .foregroundStyle(.black)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        model.triggerSkip(by: 15)
-                    } label: {
-                        Image(systemName: "goforward.15")
-                            .font(.title3)
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                if model.outputTarget == .onWatch {
-                    HStack(spacing: 12) {
-                        Button(DhammaFormatting.formatRate(model.playback.playbackRate)) {
-                            let rates = PlaybackSettings.validRates
-                            let currentIdx = rates.firstIndex(where: { abs($0 - model.playback.playbackRate) < 0.01 }) ?? 1
-                            let nextRate = rates[(currentIdx + 1) % rates.count]
-                            model.playback.setPlaybackRate(nextRate)
-                        }
-                        .font(.caption2.monospacedDigit())
-                        .buttonStyle(.bordered)
-
-                        Button {
-                            let next: SleepTimerOption = model.playback.sleepTimerOption == .off ? .minutes(30) : .off
-                            model.playback.setSleepTimer(next)
-                        } label: {
-                            Label(
-                                model.playback.sleepTimerOption == .off ? "Sleep" : "30m",
-                                systemImage: model.playback.sleepTimerOption == .off ? "moon" : "moon.fill"
-                            )
+                    VStack(spacing: 2) {
+                        Text(activeTitle)
+                            .font(.headline)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                            .padding(.vertical, 1)
+                        Text(activeTeacher)
                             .font(.caption2)
-                        }
-                        .buttonStyle(.bordered)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .padding(.vertical, 1)
+                    }
+
+                    if model.outputTarget == .onWatch && model.playback.duration > 0 {
+                        ProgressView(value: model.playback.currentTime, total: max(model.playback.duration, 1))
+                            .tint(lacquer)
+                    }
+
+                    transportRow(isPlaying: isPlaying)
+
+                    if model.outputTarget == .onWatch {
+                        watchControlsRow
+                        #if os(watchOS)
+                        WatchVolumeControlView()
+                            .frame(height: 28)
+                        #endif
                     }
                 }
+                .padding(.horizontal, 6)
+                .padding(.bottom, 10)
             }
-            .padding(.horizontal, 6)
             .navigationTitle("Now Playing")
         }
     }
 
-    // MARK: - Page 2: Offline On Watch
+    private var outputTargetPicker: some View {
+        HStack(spacing: 4) {
+            ForEach(WatchOutputTarget.allCases) { target in
+                let selected = model.outputTarget == target
+                Button {
+                    model.outputTarget = target
+                } label: {
+                    Text(target.rawValue)
+                        .font(.caption2.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .background(
+                            selected ? lacquer : Color.white.opacity(0.12),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(selected ? Color.black : Color.white)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func transportRow(isPlaying: Bool) -> some View {
+        HStack(spacing: 14) {
+            Button {
+                model.triggerSkip(by: -15)
+            } label: {
+                Image(systemName: "gobackward.15")
+                    .font(.title3)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                model.triggerPlayPause()
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(lacquer)
+                        .frame(width: 44, height: 44)
+                    if model.playback.isBuffering && model.outputTarget == .onWatch {
+                        ProgressView().tint(.black)
+                    } else {
+                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                            .font(.title3)
+                            .foregroundStyle(.black)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                model.triggerSkip(by: 15)
+            } label: {
+                Image(systemName: "goforward.15")
+                    .font(.title3)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var watchControlsRow: some View {
+        HStack(spacing: 8) {
+            Button(DhammaFormatting.formatRate(model.playback.playbackRate)) {
+                let rates = PlaybackSettings.validRates
+                let currentIdx = rates.firstIndex(where: { abs($0 - model.playback.playbackRate) < 0.01 }) ?? 1
+                let nextRate = rates[(currentIdx + 1) % rates.count]
+                model.playback.setPlaybackRate(nextRate)
+            }
+            .font(.caption2.monospacedDigit())
+            .buttonStyle(.bordered)
+
+            Button {
+                showSleepSheet = true
+            } label: {
+                Label(sleepLabel, systemImage: model.playback.sleepTimerOption == .off ? "moon" : "moon.fill")
+                    .font(.caption2.monospacedDigit())
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    private var sleepLabel: String {
+        if let remaining = model.playback.sleepTimerRemaining {
+            return DhammaFormatting.formatDuration(remaining)
+        }
+        return model.playback.sleepTimerOption == .off ? "Sleep" : model.playback.sleepTimerOption.label
+    }
+
+    private var sleepTimerSheet: some View {
+        NavigationStack {
+            List {
+                ForEach(SleepTimerOption.presets) { option in
+                    Button {
+                        model.playback.setSleepTimer(option)
+                        showSleepSheet = false
+                    } label: {
+                        HStack {
+                            Text(option.label)
+                            Spacer()
+                            if model.playback.sleepTimerOption == option {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(lacquer)
+                            }
+                        }
+                    }
+                }
+                if model.playback.sleepTimerRemaining != nil {
+                    Button("+15 min") {
+                        model.playback.extendSleepTimer(byMinutes: 15)
+                        showSleepSheet = false
+                    }
+                }
+            }
+            .navigationTitle("Sleep Timer")
+        }
+    }
 
     private var onWatchTab: some View {
         NavigationStack {
@@ -224,31 +290,23 @@ struct WatchRootView: View {
         }
     }
 
-    // MARK: - Page 3: Synced Library (Resume, Favorites, Queue)
-
     private var libraryTab: some View {
         let snap = model.connectivity.syncedSnapshot
         return NavigationStack {
             List {
                 if !snap.queue.isEmpty {
                     Section("Up Next") {
-                        ForEach(snap.queue) { track in
-                            trackRow(track)
-                        }
+                        ForEach(snap.queue) { track in trackRow(track) }
                     }
                 }
                 if !snap.recent.isEmpty {
                     Section("Recent") {
-                        ForEach(snap.recent) { track in
-                            trackRow(track)
-                        }
+                        ForEach(snap.recent) { track in trackRow(track) }
                     }
                 }
                 if !snap.favorites.isEmpty {
                     Section("Favorites") {
-                        ForEach(snap.favorites) { track in
-                            trackRow(track)
-                        }
+                        ForEach(snap.favorites) { track in trackRow(track) }
                     }
                 }
                 if snap.queue.isEmpty && snap.recent.isEmpty && snap.favorites.isEmpty {

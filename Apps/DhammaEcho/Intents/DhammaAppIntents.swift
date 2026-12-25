@@ -68,7 +68,7 @@ struct PlayTeacherIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        guard let url = URL(string: "dhammaecho://teacher/\(teacher.id)") else { return .result() }
+        guard let url = URL(string: "dhammaecho://teacher/\(teacher.id)?play=1") else { return .result() }
         #if os(macOS)
         NSWorkspace.shared.open(url)
         #elseif os(iOS)
