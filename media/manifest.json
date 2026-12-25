@@ -1,0 +1,1846 @@
+{
+  "schema_version": 1,
+  "repo": "dhamma-echo-apple",
+  "counts": {
+    "raw": 68,
+    "app-store": 35,
+    "microsoft-store": 0,
+    "play-store": 0,
+    "previews": 2,
+    "masters": 0
+  },
+  "preflight_summary": {
+    "total_assets": 105,
+    "assets_with_issues": 4
+  },
+  "assets": [
+    {
+      "path": "app-store/ipad-13/01-listening-room.png",
+      "category": "app-store",
+      "device": "ipad-13",
+      "slot": "01",
+      "bytes": 558002,
+      "mtime": "2026-12-18T12:29:30.250952+00:00",
+      "sha256": "885459c40253565c7c8d4b2827621a7e611d80ffa764a0b69d64daca6b659141",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/ipad-13/01-home-listening-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/ipad-13/02-now-playing.png",
+      "category": "app-store",
+      "device": "ipad-13",
+      "slot": "02",
+      "bytes": 577971,
+      "mtime": "2026-12-18T12:31:02.510706+00:00",
+      "sha256": "821cfbd3f62821e609e4dabf5884b6a8064080809feb5cce1232ee462dafe9c8",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/ipad-13/02-home-listening-dark.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/ipad-13/03-explore-catalogue.png",
+      "category": "app-store",
+      "device": "ipad-13",
+      "slot": "03",
+      "bytes": 686754,
+      "mtime": "2026-12-18T12:29:48.549100+00:00",
+      "sha256": "796d04828c43339cd6c9145b2e1c56b573da9a75970ad4f826edc0b1251821a8",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/ipad-13/03-home-first-launch-empty-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/ipad-13/04-teacher-profile.png",
+      "category": "app-store",
+      "device": "ipad-13",
+      "slot": "04",
+      "bytes": 346078,
+      "mtime": "2026-12-18T12:30:28.122106+00:00",
+      "sha256": "550a449070b75007593cc3106ac85567c7c5dae786ccd29e87aa672bf7dda8f2",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/ipad-13/04-explore-search-filters-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/ipad-13/05-collection-series.png",
+      "category": "app-store",
+      "device": "ipad-13",
+      "slot": "05",
+      "bytes": 506441,
+      "mtime": "2026-12-18T12:30:37.959929+00:00",
+      "sha256": "5776e96854f99ebf37a309fe0ff6fe28aa7d23778feebcb44493a43194f08528",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/ipad-13/05-explore-audio-dark.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/ipad-13/06-pdf-manuscript-reader.png",
+      "category": "app-store",
+      "device": "ipad-13",
+      "slot": "06",
+      "bytes": 702597,
+      "mtime": "2026-12-18T12:31:13.488450+00:00",
+      "sha256": "feadad1b7b9c5308284647a1d679ecbce26a74c12e4251c23b2c4168e652ed25",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/ipad-13/06-explore-video-dhamma-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/ipad-13/07-offline-downloads.png",
+      "category": "app-store",
+      "device": "ipad-13",
+      "slot": "07",
+      "bytes": 284418,
+      "mtime": "2026-12-18T12:35:41.625592+00:00",
+      "sha256": "83d0424527998272ed4eef987ff66d06d4b47c8dafb5b9462ae298c54e767b72",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/ipad-13/07-explore-ebooks-manuscripts-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/ipad-13/08-quick-jump-search.png",
+      "category": "app-store",
+      "device": "ipad-13",
+      "slot": "08",
+      "bytes": 537971,
+      "mtime": "2026-12-18T12:31:07.901144+00:00",
+      "sha256": "2188c9fa553faae2b2a481603079057dc0266e94f1ba6363283678f032ad1b5c",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/ipad-13/08-teachers-directory-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/ipad-13/09-monastic-lacquer-dark.png",
+      "category": "app-store",
+      "device": "ipad-13",
+      "slot": "09",
+      "bytes": 542977,
+      "mtime": "2026-12-18T12:29:37.257478+00:00",
+      "sha256": "eed0270f2c444d4afeb6de5bb314250eb799cfa33deb0ce30bc8aeeff7ce325c",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/ipad-13/09-teachers-featured-dark.png",
+      "preflight": {
+        "ok": false,
+        "issues": [
+          "stale_submission_older_than_paired_raw"
+        ]
+      }
+    },
+    {
+      "path": "app-store/ipad-13/10-private-icloud-sync.png",
+      "category": "app-store",
+      "device": "ipad-13",
+      "slot": "10",
+      "bytes": 276806,
+      "mtime": "2026-12-18T12:31:17.962414+00:00",
+      "sha256": "7aa2fe0917ba953bc675829c9f5c2b13093ba210b9e05b35041bdb122b263426",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/ipad-13/10-teacher-detail-profile-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/iphone-6.9/01-listening-room.png",
+      "category": "app-store",
+      "device": "iphone-6.9",
+      "slot": "01",
+      "bytes": 519431,
+      "mtime": "2026-12-18T12:29:29.130286+00:00",
+      "sha256": "e7ad400ce3433bcb8b48dd3883d2b265366ca83b38410fcf24e81a50f952ee13",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/iphone-6.9/01-home-listening-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/iphone-6.9/02-now-playing.png",
+      "category": "app-store",
+      "device": "iphone-6.9",
+      "slot": "02",
+      "bytes": 421985,
+      "mtime": "2026-12-18T12:30:45.233783+00:00",
+      "sha256": "cee33cc8807931690a33bb237d27f6e43664b93e07b68c026288fbd78b4be3e1",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/iphone-6.9/02-home-listening-dark.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/iphone-6.9/03-explore-catalogue.png",
+      "category": "app-store",
+      "device": "iphone-6.9",
+      "slot": "03",
+      "bytes": 523165,
+      "mtime": "2026-12-18T12:29:43.386277+00:00",
+      "sha256": "663ae043615e819c0d970ccb780947adfa79a753d7e871c77c78b507e032ac2b",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/iphone-6.9/03-home-first-launch-empty-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/iphone-6.9/04-teacher-profile.png",
+      "category": "app-store",
+      "device": "iphone-6.9",
+      "slot": "04",
+      "bytes": 457994,
+      "mtime": "2026-12-18T12:30:16.742457+00:00",
+      "sha256": "f6d876776161e6a112c4472dda012a262c662fef8e7e97417f5d013f1316d487",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/iphone-6.9/04-explore-search-filters-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/iphone-6.9/05-collection-series.png",
+      "category": "app-store",
+      "device": "iphone-6.9",
+      "slot": "05",
+      "bytes": 453574,
+      "mtime": "2026-12-18T12:30:25.966046+00:00",
+      "sha256": "03835e3701fd1071b53436f4ac068ea1dcf6c0cb04220a8497791842e9924d4b",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/iphone-6.9/05-explore-audio-dark.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/iphone-6.9/06-pdf-manuscript-reader.png",
+      "category": "app-store",
+      "device": "iphone-6.9",
+      "slot": "06",
+      "bytes": 435495,
+      "mtime": "2026-12-18T12:30:54.383288+00:00",
+      "sha256": "105648a9b3549f3d31c65ab77cd2b5e4bd2362022eb789d998dac5d318a1da2c",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/iphone-6.9/06-explore-video-dhamma-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/iphone-6.9/07-offline-downloads.png",
+      "category": "app-store",
+      "device": "iphone-6.9",
+      "slot": "07",
+      "bytes": 345819,
+      "mtime": "2026-12-18T12:35:35.181185+00:00",
+      "sha256": "b48b84388572452410a9b957dbb294e65f4ce9b600bba05007290738cba21d7e",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/iphone-6.9/07-explore-ebooks-manuscripts-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/iphone-6.9/08-quick-jump-search.png",
+      "category": "app-store",
+      "device": "iphone-6.9",
+      "slot": "08",
+      "bytes": 235249,
+      "mtime": "2026-12-18T12:30:49.630251+00:00",
+      "sha256": "fddcaccf875a1e7f7590c5168a2377acbc2827a1b5d9a0762e53cf16848b43e3",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/iphone-6.9/08-teachers-directory-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/iphone-6.9/09-monastic-lacquer-dark.png",
+      "category": "app-store",
+      "device": "iphone-6.9",
+      "slot": "09",
+      "bytes": 477852,
+      "mtime": "2026-12-18T12:29:33.897837+00:00",
+      "sha256": "d4287a5144c1defb1c671778caee68efc3cb7a15c0bba413e9f3e2622bdf749b",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/iphone-6.9/09-teachers-featured-dark.png",
+      "preflight": {
+        "ok": false,
+        "issues": [
+          "stale_submission_older_than_paired_raw"
+        ]
+      }
+    },
+    {
+      "path": "app-store/iphone-6.9/10-private-icloud-sync.png",
+      "category": "app-store",
+      "device": "iphone-6.9",
+      "slot": "10",
+      "bytes": 403238,
+      "mtime": "2026-12-18T12:30:58.325964+00:00",
+      "sha256": "67af2980348733b75947fb5d3d19dcf0755f954d31eda7d6a2c026e5c2a72e08",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/iphone-6.9/10-teacher-detail-profile-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/macos/01-listening-room.png",
+      "category": "app-store",
+      "device": "macos",
+      "slot": "01",
+      "bytes": 509330,
+      "mtime": "2026-12-18T12:29:19.256784+00:00",
+      "sha256": "d00c62813af067df3a746aa92307a434586a3dfe88fc5fdfd621827d6abffdab",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/macos/01-home-listening-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/macos/02-now-playing.png",
+      "category": "app-store",
+      "device": "macos",
+      "slot": "02",
+      "bytes": 544310,
+      "mtime": "2026-12-18T12:35:21.401277+00:00",
+      "sha256": "9df27b7b6389a43014efd25663e15f1010f42c95d3cff82ffc81f040962ea7c9",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/macos/02-home-listening-dark.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/macos/03-explore-catalogue.png",
+      "category": "app-store",
+      "device": "macos",
+      "slot": "03",
+      "bytes": 534550,
+      "mtime": "2026-12-18T12:29:31.863249+00:00",
+      "sha256": "52ee07af8e201d17993767188b6ea46ee59be48b75c9765f1dbd27c5b26f5d97",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/macos/03-home-first-launch-empty-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/macos/04-teacher-profile.png",
+      "category": "app-store",
+      "device": "macos",
+      "slot": "04",
+      "bytes": 315559,
+      "mtime": "2026-12-18T12:29:57.744491+00:00",
+      "sha256": "fe6ecbe44ffe279ed57b9510981c1dff4177f0bd539c0e55237c2ff584e19269",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/macos/04-explore-search-filters-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/macos/05-collection-series.png",
+      "category": "app-store",
+      "device": "macos",
+      "slot": "05",
+      "bytes": 402564,
+      "mtime": "2026-12-18T12:30:06.575019+00:00",
+      "sha256": "1c976b2f735fac061fa6d4d89e9b65d2265fd42adf492b24920f3a1fa973320b",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/macos/05-explore-audio-dark.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/macos/06-pdf-manuscript-reader.png",
+      "category": "app-store",
+      "device": "macos",
+      "slot": "06",
+      "bytes": 633684,
+      "mtime": "2026-12-18T12:36:59.245040+00:00",
+      "sha256": "646489c480e5a9d849b88104712af545bec2e948a8aeec234fdc23c9ed785346",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/macos/06-explore-video-dhamma-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/macos/07-offline-downloads.png",
+      "category": "app-store",
+      "device": "macos",
+      "slot": "07",
+      "bytes": 286879,
+      "mtime": "2026-12-18T12:35:17.314340+00:00",
+      "sha256": "3a4877eca46554cdcac596a8ffc9ad5806a07dafd503218d08ce074efa896407",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/macos/07-explore-ebooks-manuscripts-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/macos/08-quick-jump-search.png",
+      "category": "app-store",
+      "device": "macos",
+      "slot": "08",
+      "bytes": 468217,
+      "mtime": "2026-12-18T12:35:25.505106+00:00",
+      "sha256": "80b16ac39c5f8cb75036e3d8a561885523ad50851f9927b1f07857367b6f7335",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/macos/08-teachers-directory-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/macos/09-monastic-lacquer-dark.png",
+      "category": "app-store",
+      "device": "macos",
+      "slot": "09",
+      "bytes": 501085,
+      "mtime": "2026-12-18T12:29:23.709658+00:00",
+      "sha256": "86933950ebd87f8cdc2637fa7def63bd754617e74e66b58637f92458ce61ed0e",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/macos/09-teachers-featured-dark.png",
+      "preflight": {
+        "ok": false,
+        "issues": [
+          "stale_submission_older_than_paired_raw"
+        ]
+      }
+    },
+    {
+      "path": "app-store/macos/10-private-icloud-sync.png",
+      "category": "app-store",
+      "device": "macos",
+      "slot": "10",
+      "bytes": 291571,
+      "mtime": "2026-12-18T12:33:42.139420+00:00",
+      "sha256": "538056f721a3dc9c8ed64325e2a5def184ff7da88d0daa091e2400ea278a272c",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/macos/10-teacher-detail-profile-light.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/watchos/01-watch-now-playing.png",
+      "category": "app-store",
+      "device": "watchos",
+      "slot": "01",
+      "bytes": 37427,
+      "mtime": "2026-12-18T12:29:24.939037+00:00",
+      "sha256": "f1a9fb2b0a29cd1aa60385a779fb30025125629534751bf0684c43bdaafd9ecd",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/watchos/01-watch-now-playing-active.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/watchos/02-watch-offline-audio.png",
+      "category": "app-store",
+      "device": "watchos",
+      "slot": "02",
+      "bytes": 43269,
+      "mtime": "2026-12-18T12:29:34.746402+00:00",
+      "sha256": "c9ca77049a4218e6b34c84f63c73f792fd6566d97618c6e0f42d3ebace9f4079",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/watchos/02-watch-iphone-remote-control.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/watchos/03-watch-synced-library.png",
+      "category": "app-store",
+      "device": "watchos",
+      "slot": "03",
+      "bytes": 42781,
+      "mtime": "2026-12-18T12:29:45.893617+00:00",
+      "sha256": "a92b222ca97037796301b1792762567ef4a2dfacda815b6cda10148c108d9917",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/watchos/03-watch-offline-tracks-populated.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "app-store/watchos/04-watch-iphone-remote.png",
+      "category": "app-store",
+      "device": "watchos",
+      "slot": "04",
+      "bytes": 33973,
+      "mtime": "2026-12-18T12:29:29.575177+00:00",
+      "sha256": "c1698489b087a7ce1d6c86b42a0e9552b61ae17e078d43f7a3d331a63381de0a",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/watchos/04-watch-offline-tracks-empty.png",
+      "preflight": {
+        "ok": false,
+        "issues": [
+          "stale_submission_older_than_paired_raw"
+        ]
+      }
+    },
+    {
+      "path": "app-store/watchos/05-watch-smart-stack-widgets.png",
+      "category": "app-store",
+      "device": "watchos",
+      "slot": "05",
+      "bytes": 36576,
+      "mtime": "2026-12-18T12:29:57.189088+00:00",
+      "sha256": "67e4e8061ed413d82d0708706736b1a83ae103214516a89d224b60aebdaa08b8",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "paired_raw": "raw/watchos/05-watch-synced-library-populated.png",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "previews/asc-ios-submitted.png",
+      "category": "previews",
+      "device": null,
+      "slot": null,
+      "bytes": 235198,
+      "mtime": "2026-12-18T13:15:36.709821+00:00",
+      "sha256": "f652cbb28e364dd375c8f1dec2940a361af5c505c5a6998ce2b45a496c5b6cbe",
+      "width": 2626,
+      "height": 1814,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "previews/asc-macos-submitted.png",
+      "category": "previews",
+      "device": null,
+      "slot": null,
+      "bytes": 387892,
+      "mtime": "2026-12-18T13:16:24.019300+00:00",
+      "sha256": "7e1dd7933d72958bfb40077e602b4773fbd74e0d64ffd441d335ba4788539a58",
+      "width": 2626,
+      "height": 1814,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/01-home-listening-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "01",
+      "bytes": 558002,
+      "mtime": "2026-12-18T12:29:30.250952+00:00",
+      "sha256": "885459c40253565c7c8d4b2827621a7e611d80ffa764a0b69d64daca6b659141",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/02-home-listening-dark.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "02",
+      "bytes": 542977,
+      "mtime": "2026-12-18T12:29:37.257478+00:00",
+      "sha256": "eed0270f2c444d4afeb6de5bb314250eb799cfa33deb0ce30bc8aeeff7ce325c",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/03-home-first-launch-empty-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "03",
+      "bytes": 281825,
+      "mtime": "2026-12-18T12:29:43.025052+00:00",
+      "sha256": "30b082d8d9249fdd693425356e1a6bb1fc95267760fce7a4974ef47c1e0440ff",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/04-explore-search-filters-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "04",
+      "bytes": 686754,
+      "mtime": "2026-12-18T12:29:48.549100+00:00",
+      "sha256": "796d04828c43339cd6c9145b2e1c56b573da9a75970ad4f826edc0b1251821a8",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/05-explore-audio-dark.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "05",
+      "bytes": 675377,
+      "mtime": "2026-12-18T12:29:55.045210+00:00",
+      "sha256": "e71b6ba2105b4bbd4ec758417ee9b666a69621261ee760f00c0291a91f1077cf",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/06-explore-video-dhamma-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "06",
+      "bytes": 654248,
+      "mtime": "2026-12-18T12:30:03.731220+00:00",
+      "sha256": "e8479da030675eb33de3a37476023803c8ee8b6bf933136bccbadd234d711a91",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/07-explore-ebooks-manuscripts-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "07",
+      "bytes": 681332,
+      "mtime": "2026-12-18T12:30:10.064642+00:00",
+      "sha256": "e8960a2c33d342b429a3ab236c402b91630a3a0956ca4f97df4234d809b80f70",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/08-teachers-directory-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "08",
+      "bytes": 937371,
+      "mtime": "2026-12-18T12:30:15.700221+00:00",
+      "sha256": "8b30b0734f66b9d071e1208868baeb2fee06abdb3aebb83ff01964aba170d6e2",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/09-teachers-featured-dark.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "09",
+      "bytes": 442045,
+      "mtime": "2026-12-18T12:30:22.075295+00:00",
+      "sha256": "9f1672e72a631db27b8dcb7d87e272330f17fa94d4679bb51e9cd45164022c9d",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/10-teacher-detail-profile-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "10",
+      "bytes": 346078,
+      "mtime": "2026-12-18T12:30:28.122106+00:00",
+      "sha256": "550a449070b75007593cc3106ac85567c7c5dae786ccd29e87aa672bf7dda8f2",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/11-collections-featured-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "11",
+      "bytes": 431766,
+      "mtime": "2026-12-18T12:30:33.409525+00:00",
+      "sha256": "04778ff2d89d5e58b73aa2ee2a946e25fa624dd6544d5759b24a50a095241c4b",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/12-collection-detail-series-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "12",
+      "bytes": 506441,
+      "mtime": "2026-12-18T12:30:37.959929+00:00",
+      "sha256": "5776e96854f99ebf37a309fe0ff6fe28aa7d23778feebcb44493a43194f08528",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/13-library-favorites-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "13",
+      "bytes": 301361,
+      "mtime": "2026-12-18T12:30:42.721212+00:00",
+      "sha256": "0269b166bfa6efbbdede309bf18e22c42692bc7ea70eefeff5be352a723d7d49",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/14-library-history-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "14",
+      "bytes": 316801,
+      "mtime": "2026-12-18T12:30:47.756339+00:00",
+      "sha256": "3401692b76d342c51e5b0d0b4d650dc79bb76fd4739a83d638e6421ee8ee5fbc",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/15-library-offline-downloads-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "15",
+      "bytes": 284418,
+      "mtime": "2026-12-18T12:35:41.625592+00:00",
+      "sha256": "83d0424527998272ed4eef987ff66d06d4b47c8dafb5b9462ae298c54e767b72",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/16-library-up-next-queue-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "16",
+      "bytes": 283633,
+      "mtime": "2026-12-18T12:30:57.699108+00:00",
+      "sha256": "da821c6ccd9cea5699d7c4846eeb81b631eee183c7a5eb59d46d5b80f1d9877d",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/17-now-playing-sheet-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "17",
+      "bytes": 577971,
+      "mtime": "2026-12-18T12:31:02.510706+00:00",
+      "sha256": "821cfbd3f62821e609e4dabf5884b6a8064080809feb5cce1232ee462dafe9c8",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/18-quick-jump-search-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "18",
+      "bytes": 537971,
+      "mtime": "2026-12-18T12:31:07.901144+00:00",
+      "sha256": "2188c9fa553faae2b2a481603079057dc0266e94f1ba6363283678f032ad1b5c",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/19-pdf-manuscript-reader-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "19",
+      "bytes": 702597,
+      "mtime": "2026-12-18T12:31:13.488450+00:00",
+      "sha256": "feadad1b7b9c5308284647a1d679ecbce26a74c12e4251c23b2c4168e652ed25",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/ipad-13/20-settings-icloud-privacy-light.png",
+      "category": "raw",
+      "device": "ipad-13",
+      "slot": "20",
+      "bytes": 276806,
+      "mtime": "2026-12-18T12:31:17.962414+00:00",
+      "sha256": "7aa2fe0917ba953bc675829c9f5c2b13093ba210b9e05b35041bdb122b263426",
+      "width": 2064,
+      "height": 2752,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/01-home-listening-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "01",
+      "bytes": 519431,
+      "mtime": "2026-12-18T12:29:29.130286+00:00",
+      "sha256": "e7ad400ce3433bcb8b48dd3883d2b265366ca83b38410fcf24e81a50f952ee13",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/02-home-listening-dark.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "02",
+      "bytes": 477852,
+      "mtime": "2026-12-18T12:29:33.897837+00:00",
+      "sha256": "d4287a5144c1defb1c671778caee68efc3cb7a15c0bba413e9f3e2622bdf749b",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/03-home-first-launch-empty-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "03",
+      "bytes": 367886,
+      "mtime": "2026-12-18T12:29:38.653440+00:00",
+      "sha256": "80a766762252f7a3a7a161d66a150a1b9d5cd9676aaa76b23b2330d45a87c299",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/04-explore-search-filters-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "04",
+      "bytes": 523165,
+      "mtime": "2026-12-18T12:29:43.386277+00:00",
+      "sha256": "663ae043615e819c0d970ccb780947adfa79a753d7e871c77c78b507e032ac2b",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/05-explore-audio-dark.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "05",
+      "bytes": 503627,
+      "mtime": "2026-12-18T12:29:48.769577+00:00",
+      "sha256": "a177fb92943dcca18a25d7d38fda58a97f83d7c8958aba27788f1e45afad5702",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/06-explore-video-dhamma-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "06",
+      "bytes": 465663,
+      "mtime": "2026-12-18T12:29:54.595458+00:00",
+      "sha256": "9e84ff6cd978fd4a6d3a46d52af4682840d51a0f82aea183e818ed0159889696",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/07-explore-ebooks-manuscripts-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "07",
+      "bytes": 476797,
+      "mtime": "2026-12-18T12:29:59.460850+00:00",
+      "sha256": "c38e97b7ae0400e233f815fb93a909802753b1f13bd12b2f7a8ca24929529682",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/08-teachers-directory-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "08",
+      "bytes": 623278,
+      "mtime": "2026-12-18T12:30:04.856514+00:00",
+      "sha256": "865b2cda111beab441158c350741dce389c7ed593e7cc74db93f78d8b3280aa1",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/09-teachers-featured-dark.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "09",
+      "bytes": 594120,
+      "mtime": "2026-12-18T12:30:11.230985+00:00",
+      "sha256": "7ff4fb2255593dfc33452f4349e0ebe9c06bf1b146e002bddc238a2382ff0034",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/10-teacher-detail-profile-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "10",
+      "bytes": 457994,
+      "mtime": "2026-12-18T12:30:16.742457+00:00",
+      "sha256": "f6d876776161e6a112c4472dda012a262c662fef8e7e97417f5d013f1316d487",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/11-collections-featured-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "11",
+      "bytes": 457570,
+      "mtime": "2026-12-18T12:30:21.220308+00:00",
+      "sha256": "83955df04bd73179f86f9fe013edf07678a5c3d22b851fc97994fa0c5df25811",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/12-collection-detail-series-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "12",
+      "bytes": 453574,
+      "mtime": "2026-12-18T12:30:25.966046+00:00",
+      "sha256": "03835e3701fd1071b53436f4ac068ea1dcf6c0cb04220a8497791842e9924d4b",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/13-library-favorites-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "13",
+      "bytes": 360232,
+      "mtime": "2026-12-18T12:30:30.004931+00:00",
+      "sha256": "d5a93bc05d0c928c55aca236975b6e39f56d21c3008842c866a88e38974036bc",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/14-library-history-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "14",
+      "bytes": 420163,
+      "mtime": "2026-12-18T12:30:33.857800+00:00",
+      "sha256": "cfea670429327c93d1515b6fe94ca52f3f4aa365f2598546c18e293aa57b8eb6",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/15-library-offline-downloads-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "15",
+      "bytes": 345819,
+      "mtime": "2026-12-18T12:35:35.181185+00:00",
+      "sha256": "b48b84388572452410a9b957dbb294e65f4ce9b600bba05007290738cba21d7e",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/16-library-up-next-queue-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "16",
+      "bytes": 303986,
+      "mtime": "2026-12-18T12:30:41.445078+00:00",
+      "sha256": "8d559046ce862eee44da1b378c18aeaba6f16a463c5d2cf3ab84afd675f475c3",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/17-now-playing-sheet-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "17",
+      "bytes": 421985,
+      "mtime": "2026-12-18T12:30:45.233783+00:00",
+      "sha256": "cee33cc8807931690a33bb237d27f6e43664b93e07b68c026288fbd78b4be3e1",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/18-quick-jump-search-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "18",
+      "bytes": 235249,
+      "mtime": "2026-12-18T12:30:49.630251+00:00",
+      "sha256": "fddcaccf875a1e7f7590c5168a2377acbc2827a1b5d9a0762e53cf16848b43e3",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/19-pdf-manuscript-reader-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "19",
+      "bytes": 435495,
+      "mtime": "2026-12-18T12:30:54.383288+00:00",
+      "sha256": "105648a9b3549f3d31c65ab77cd2b5e4bd2362022eb789d998dac5d318a1da2c",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/iphone-6.9/20-settings-icloud-privacy-light.png",
+      "category": "raw",
+      "device": "iphone-6.9",
+      "slot": "20",
+      "bytes": 403238,
+      "mtime": "2026-12-18T12:30:58.325964+00:00",
+      "sha256": "67af2980348733b75947fb5d3d19dcf0755f954d31eda7d6a2c026e5c2a72e08",
+      "width": 1320,
+      "height": 2868,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/01-home-listening-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "01",
+      "bytes": 509330,
+      "mtime": "2026-12-18T12:29:19.256784+00:00",
+      "sha256": "d00c62813af067df3a746aa92307a434586a3dfe88fc5fdfd621827d6abffdab",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/02-home-listening-dark.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "02",
+      "bytes": 501085,
+      "mtime": "2026-12-18T12:29:23.709658+00:00",
+      "sha256": "86933950ebd87f8cdc2637fa7def63bd754617e74e66b58637f92458ce61ed0e",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/03-home-first-launch-empty-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "03",
+      "bytes": 383281,
+      "mtime": "2026-12-18T12:29:27.589996+00:00",
+      "sha256": "a9e9801542c432eb20e5de1274392bf29630db59a28a52f720ce9e3b9c85eff6",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/04-explore-search-filters-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "04",
+      "bytes": 534550,
+      "mtime": "2026-12-18T12:29:31.863249+00:00",
+      "sha256": "52ee07af8e201d17993767188b6ea46ee59be48b75c9765f1dbd27c5b26f5d97",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/05-explore-audio-dark.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "05",
+      "bytes": 536879,
+      "mtime": "2026-12-18T12:29:36.441115+00:00",
+      "sha256": "bfe887caa6c6f04bf001294553b767acd5f0c907cba073e4dfe078c39824a733",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/06-explore-video-dhamma-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "06",
+      "bytes": 496664,
+      "mtime": "2026-12-18T12:29:40.826913+00:00",
+      "sha256": "ced991c11c6ec17bf35003782260d43b0629d1f77ad4765624710ea42885254f",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/07-explore-ebooks-manuscripts-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "07",
+      "bytes": 469825,
+      "mtime": "2026-12-18T12:29:45.330023+00:00",
+      "sha256": "7bbb7582fa91475459dfd3fcf65cbb653503071e7cb9e1841489a60dcc5fb10c",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/08-teachers-directory-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "08",
+      "bytes": 883731,
+      "mtime": "2026-12-18T12:29:49.429633+00:00",
+      "sha256": "78b4944aca2c73398e281c644e4167cb2a2c370f858a55a967166954601d840c",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/09-teachers-featured-dark.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "09",
+      "bytes": 395743,
+      "mtime": "2026-12-18T12:29:53.420570+00:00",
+      "sha256": "2364e93d4d4899d255b7c6e6c65ff777323783d00422f2b4eec8952aac0aa6f8",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/10-teacher-detail-profile-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "10",
+      "bytes": 315559,
+      "mtime": "2026-12-18T12:29:57.744491+00:00",
+      "sha256": "fe6ecbe44ffe279ed57b9510981c1dff4177f0bd539c0e55237c2ff584e19269",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/11-collections-featured-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "11",
+      "bytes": 331320,
+      "mtime": "2026-12-18T12:30:02.120767+00:00",
+      "sha256": "ab8d723cfef36628df4822fd450b82e2ea9caee46dc3c831325019de8e4dd35a",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/12-collection-detail-series-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "12",
+      "bytes": 402564,
+      "mtime": "2026-12-18T12:30:06.575019+00:00",
+      "sha256": "1c976b2f735fac061fa6d4d89e9b65d2265fd42adf492b24920f3a1fa973320b",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/13-library-favorites-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "13",
+      "bytes": 318617,
+      "mtime": "2026-12-18T12:30:10.941759+00:00",
+      "sha256": "98862d24052d3ddddc736195b6a52bf9a276bda7f9f7fbd542f32b538478a949",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/14-library-history-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "14",
+      "bytes": 329091,
+      "mtime": "2026-12-18T12:30:14.963742+00:00",
+      "sha256": "48f43ecd554b4faff68a85c5cb1d2fc705deb1a037766a60df0915d3ccd7211a",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/15-library-offline-downloads-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "15",
+      "bytes": 286879,
+      "mtime": "2026-12-18T12:35:17.314340+00:00",
+      "sha256": "3a4877eca46554cdcac596a8ffc9ad5806a07dafd503218d08ce074efa896407",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/16-library-up-next-queue-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "16",
+      "bytes": 290235,
+      "mtime": "2026-12-18T12:30:23.524697+00:00",
+      "sha256": "c4ae06be0f33e2dd0fe49d3db37bbabd7ed7b2f80c9a49eff6c09ff5bd646b8e",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/17-now-playing-sheet-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "17",
+      "bytes": 544310,
+      "mtime": "2026-12-18T12:35:21.401277+00:00",
+      "sha256": "9df27b7b6389a43014efd25663e15f1010f42c95d3cff82ffc81f040962ea7c9",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/18-quick-jump-search-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "18",
+      "bytes": 468217,
+      "mtime": "2026-12-18T12:35:25.505106+00:00",
+      "sha256": "80b16ac39c5f8cb75036e3d8a561885523ad50851f9927b1f07857367b6f7335",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/19-pdf-manuscript-reader-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "19",
+      "bytes": 633684,
+      "mtime": "2026-12-18T12:36:59.245040+00:00",
+      "sha256": "646489c480e5a9d849b88104712af545bec2e948a8aeec234fdc23c9ed785346",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/macos/20-settings-icloud-privacy-light.png",
+      "category": "raw",
+      "device": "macos",
+      "slot": "20",
+      "bytes": 291571,
+      "mtime": "2026-12-18T12:33:42.139420+00:00",
+      "sha256": "538056f721a3dc9c8ed64325e2a5def184ff7da88d0daa091e2400ea278a272c",
+      "width": 2880,
+      "height": 1800,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/watchos/01-watch-now-playing-active.png",
+      "category": "raw",
+      "device": "watchos",
+      "slot": "01",
+      "bytes": 37427,
+      "mtime": "2026-12-18T12:29:24.939037+00:00",
+      "sha256": "f1a9fb2b0a29cd1aa60385a779fb30025125629534751bf0684c43bdaafd9ecd",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/watchos/02-watch-iphone-remote-control.png",
+      "category": "raw",
+      "device": "watchos",
+      "slot": "02",
+      "bytes": 33973,
+      "mtime": "2026-12-18T12:29:29.575177+00:00",
+      "sha256": "c1698489b087a7ce1d6c86b42a0e9552b61ae17e078d43f7a3d331a63381de0a",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/watchos/03-watch-offline-tracks-populated.png",
+      "category": "raw",
+      "device": "watchos",
+      "slot": "03",
+      "bytes": 43269,
+      "mtime": "2026-12-18T12:29:34.746402+00:00",
+      "sha256": "c9ca77049a4218e6b34c84f63c73f792fd6566d97618c6e0f42d3ebace9f4079",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/watchos/04-watch-offline-tracks-empty.png",
+      "category": "raw",
+      "device": "watchos",
+      "slot": "04",
+      "bytes": 32528,
+      "mtime": "2026-12-18T12:29:40.110411+00:00",
+      "sha256": "acc2453bc7f9d0caed51df86e45a5c3d2384687b885bd35595acce62357403aa",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/watchos/05-watch-synced-library-populated.png",
+      "category": "raw",
+      "device": "watchos",
+      "slot": "05",
+      "bytes": 42781,
+      "mtime": "2026-12-18T12:29:45.893617+00:00",
+      "sha256": "a92b222ca97037796301b1792762567ef4a2dfacda815b6cda10148c108d9917",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/watchos/06-watch-synced-library-waiting.png",
+      "category": "raw",
+      "device": "watchos",
+      "slot": "06",
+      "bytes": 28989,
+      "mtime": "2026-12-18T12:29:50.950262+00:00",
+      "sha256": "b0e1b6c8072cd5e4141d57e752d2236e3f952a8941d21de676d51f3781a98f2f",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/watchos/07-watch-smart-stack-widgets.png",
+      "category": "raw",
+      "device": "watchos",
+      "slot": "07",
+      "bytes": 36576,
+      "mtime": "2026-12-18T12:29:57.189088+00:00",
+      "sha256": "67e4e8061ed413d82d0708706736b1a83ae103214516a89d224b60aebdaa08b8",
+      "width": 416,
+      "height": 496,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    },
+    {
+      "path": "raw/watchos/08-watch-ultra-now-playing.png",
+      "category": "raw",
+      "device": "watchos",
+      "slot": "08",
+      "bytes": 38880,
+      "mtime": "2026-12-18T12:30:08.785068+00:00",
+      "sha256": "8acced97987383478ed08ee013c65202f3c989087a43b299f39805e3a4c9a05a",
+      "width": 422,
+      "height": 514,
+      "has_alpha": false,
+      "color_type": "RGB-24bit-opaque",
+      "preflight": {
+        "ok": true,
+        "issues": []
+      }
+    }
+  ]
+}

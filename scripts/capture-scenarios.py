@@ -17,9 +17,9 @@ MAC_APP_BIN = DD / "Debug" / "Dhamma Echo.app" / "Contents" / "MacOS" / "Dhamma 
 IOS_APP = DD / "Debug-iphonesimulator" / "Dhamma Echo.app"
 WATCH_APP = DD / "Debug-watchsimulator" / "Dhamma Echo Watch.app"
 
-OUT_ROOT = REPO_ROOT / "submission-assets"
-SCENARIOS_DIR = OUT_ROOT / "scenarios"
-APPSTORE_DIR = OUT_ROOT / "appstore"
+OUT_ROOT = REPO_ROOT / "media"
+SCENARIOS_DIR = OUT_ROOT / "raw"
+APPSTORE_DIR = OUT_ROOT / "app-store"
 
 
 def discover_simulator_udid(preferred_terms: list[str], fallback_prefix: str) -> str:
@@ -224,8 +224,8 @@ def capture_watch_queue() -> list[dict]:
 def populate_appstore_sets():
     mapping = [
         ("macos", "macos", APPSTORE_PICKS),
-        ("iphone", "ios", APPSTORE_PICKS),
-        ("ipad", "ipad", APPSTORE_PICKS),
+        ("iphone-6.9", "iphone-6.9", APPSTORE_PICKS),
+        ("ipad-13", "ipad-13", APPSTORE_PICKS),
         ("watchos", "watchos", WATCH_APPSTORE_PICKS),
     ]
     appstore_entries = []
@@ -265,16 +265,17 @@ def main():
     WATCHULTRA_UDID = args.watch_ultra_udid or discover_simulator_udid(["Ultra"], "Apple Watch")
 
     start = time.time()
-    if OUT_ROOT.exists():
-        shutil.rmtree(OUT_ROOT)
+    for _d in (SCENARIOS_DIR, APPSTORE_DIR):
+        if _d.exists():
+            shutil.rmtree(_d)
     SCENARIOS_DIR.mkdir(parents=True, exist_ok=True)
     APPSTORE_DIR.mkdir(parents=True, exist_ok=True)
 
     all_records = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         f_mac = pool.submit(capture_macos_queue)
-        f_iphone = pool.submit(capture_ios_simulator_queue, "iphone", IPHONE_UDID, (1320, 2868))
-        f_ipad = pool.submit(capture_ios_simulator_queue, "ipad", IPAD_UDID, (2064, 2752))
+        f_iphone = pool.submit(capture_ios_simulator_queue, "iphone-6.9", IPHONE_UDID, (1320, 2868))
+        f_ipad = pool.submit(capture_ios_simulator_queue, "ipad-13", IPAD_UDID, (2064, 2752))
         f_watch = pool.submit(capture_watch_queue)
 
         for fut in (f_mac, f_iphone, f_ipad, f_watch):
@@ -289,7 +290,7 @@ def main():
         "scenarios": all_records,
         "appstore": appstore_records,
     }
-    manifest_path = OUT_ROOT / "manifest.json"
+    manifest_path = OUT_ROOT / "raw" / "scenarios-manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(f"DONE: {len(all_records)} scenario captures + {len(appstore_records)} App Store assets in {manifest['durationSeconds']}s", flush=True)
 

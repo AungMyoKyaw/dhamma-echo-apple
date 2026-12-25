@@ -15,7 +15,6 @@ xcuserdata/
 *.xcarchive
 *.xcresult
 build/
-submission-assets/
 .audit/
 
 # YouTube uploader local artifacts & secrets (defense in depth)
