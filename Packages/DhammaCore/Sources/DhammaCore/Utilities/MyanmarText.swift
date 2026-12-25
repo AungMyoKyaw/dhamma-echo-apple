@@ -1,11 +1,38 @@
 import Foundation
 
 public enum MyanmarText {
-    /// Strips zero-width formatting characters and collapses consecutive whitespace.
+    /// Returns true when the scalar belongs to the Myanmar Unicode block (or Myanmar Extended-B).
+    public static func isMyanmarScalar(_ scalar: UnicodeScalar) -> Bool {
+        let value = scalar.value
+        return (0x1000...0x109F).contains(value) || (0xAA60...0xAA7F).contains(value)
+    }
+
+    /// Returns true when the scalar is a Myanmar combining mark (dependent vowel, medial, virama/asat, or tone sign).
+    public static func isMyanmarCombiningScalar(_ scalar: UnicodeScalar) -> Bool {
+        let value = scalar.value
+        return (0x102B...0x103F).contains(value)
+            || (0x1056...0x1059).contains(value)
+            || (0x105E...0x1060).contains(value)
+            || (0x1062...0x1064).contains(value)
+            || (0x1067...0x106D).contains(value)
+            || (0x1071...0x1074).contains(value)
+            || (0x1082...0x108D).contains(value)
+            || value == 0x108F
+            || (0x109A...0x109D).contains(value)
+    }
+
+    /// Returns true when `text` contains any Myanmar script scalar.
+    public static func containsMyanmarScript(_ text: String) -> Bool {
+        text.unicodeScalars.contains(where: isMyanmarScalar)
+    }
+
+    /// Strips zero-width formatting characters, collapses consecutive whitespace,
+    /// and removes erroneous spaces immediately before Myanmar combining marks.
     public static func normalize(_ raw: String) -> String {
         var result = String()
         result.reserveCapacity(raw.count)
         var previousWasSpace = true
+        var lastNonSpaceScalar: UnicodeScalar?
 
         for scalar in raw.unicodeScalars {
             switch scalar.value {
@@ -21,8 +48,16 @@ public enum MyanmarText {
                     previousWasSpace = true
                 }
             } else {
+                if previousWasSpace,
+                   result.hasSuffix(" "),
+                   isMyanmarCombiningScalar(scalar),
+                   let prev = lastNonSpaceScalar,
+                   isMyanmarScalar(prev) {
+                    result.removeLast()
+                }
                 result.unicodeScalars.append(scalar)
                 previousWasSpace = false
+                lastNonSpaceScalar = scalar
             }
         }
 

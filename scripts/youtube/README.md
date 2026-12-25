@@ -6,13 +6,13 @@ Programmatic, idempotent YouTube Data API v3 uploader for the **Dhamma Echo** Br
 
 ## 1. Catalogue Database Schema (`Resources/dhamma.db`)
 
-The bundled SQLite catalogue is strictly read-only (27.7 MB, 47,960 items total).
+The bundled SQLite catalogue is strictly read-only (~33.4 MB with external-content FTS5, 47,960 items total).
 
 | Table | Rows | Key Columns | Notes |
 | --- | ---: | --- | --- |
 | `categories` | 8 | `id`, `name`, `type`, `language`, `source_url` | `audio`, `video`, `ebook`, `abhidhamma` in Myanmar/English |
-| `teachers` | 256 | `id`, `name`, `name_myanmar`, `title`, `description`, `page_url`, `image_url` | **Only `name` is populated**; `name_myanmar`, `title`, `description`, `image_url` are empty/NULL across all 256 rows |
-| `media` | 47,960 | `id`, `title`, `title_myanmar`, `type`, `format`, `language`, `url`, `file_size`, `duration`, `description`, `date_recorded`, `location`, `teacher_id`, `category_id`, `source_page` | `teacher_id` is populated for all 47,960 rows; `title_myanmar`, `description`, `file_size`, `duration`, `date_recorded`, and `location` are empty/NULL |
+| `teachers` | 255 | `id`, `name`, `name_myanmar`, `title`, `description`, `page_url`, `image_url` | Featured 9 teachers include curated English titles and biographies |
+| `media` | 47,960 | `id`, `title`, `title_myanmar`, `type`, `format`, `language`, `url`, `file_size`, `duration`, `description`, `date_recorded`, `location`, `teacher_id`, `category_id`, `source_page` | `teacher_id` is populated for all 47,960 rows; run `scripts/enrich-catalogue.py` to populate additional sizes/durations |
 | `collections` | 1,315 | `id`, `name`, `description`, `teacher_id`, `type`, `source_page` | Series/disc groupings: `audio` (429), `video` (880), `ebook` (6) |
 | `media_collections` | 19,657 | `media_id`, `collection_id`, `track_number` | Links **11,093** of the 29,070 MP3 audio talks to series playlists |
 
@@ -23,7 +23,7 @@ The bundled SQLite catalogue is strictly read-only (27.7 MB, 47,960 items total)
 | MP3 audio (Myanmar) | 28,806 | Included (108 distinct teachers) |
 | MP3 audio (English) | 264 | Included |
 | WMA audio | 1,493 | Excluded by default |
-| MP4 video | 14,474 | Excluded by default |
+| MP4 video | 14,474 (14,458 playable HTTPS; 16 `file:///`) | Excluded by default |
 | WMV/MPG video | 391 | Excluded by default |
 | PDF eBook | 2,486 | Excluded by default |
 | DOC/DOCX eBook | 46 | Excluded by default |

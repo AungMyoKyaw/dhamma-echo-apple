@@ -377,18 +377,35 @@ public final class CatalogueStore: Sendable {
             }
 
             let cleanedText = MyanmarText.normalize(query.text)
-            let ftsQuery = useFTS ? Self.makeFTS5Query(from: cleanedText) : nil
+            let tokenSplit = Self.splitSearchTokens(from: cleanedText)
+            let ftsQuery = useFTS ? Self.makeFTS5Query(from: tokenSplit.ascii) : nil
             let ftsJoin = ftsQuery != nil ? "INNER JOIN media_fts ON media_fts.rowid = m.id" : ""
 
             if let ftsQuery {
                 clauses.append("media_fts MATCH ?")
                 values.append(ftsQuery)
-            } else if !cleanedText.isEmpty {
-                let pattern = "%\(cleanedText)%"
+            } else if !tokenSplit.ascii.isEmpty {
+                for token in tokenSplit.ascii {
+                    let pattern = "%\(Self.escapeLikePattern(token))%"
+                    clauses.append(
+                        "(LOWER(m.title) LIKE LOWER(?) ESCAPE '\\' "
+                            + "OR LOWER(COALESCE(m.title_myanmar, '')) LIKE LOWER(?) ESCAPE '\\' "
+                            + "OR LOWER(COALESCE(t.name, '')) LIKE LOWER(?) ESCAPE '\\')"
+                    )
+                    values.append(pattern)
+                    values.append(pattern)
+                    values.append(pattern)
+                }
+            }
+
+            // Myanmar script is unspaced and combines vowels/virama, so exact substring LIKE avoids
+            // FTS5 tokenization misses and diacritic-stripping false positives.
+            for token in tokenSplit.myanmar {
+                let pattern = "%\(Self.escapeLikePattern(token))%"
                 clauses.append(
-                    "(LOWER(m.title) LIKE LOWER(?) "
-                        + "OR LOWER(COALESCE(m.title_myanmar, '')) LIKE LOWER(?) "
-                        + "OR LOWER(COALESCE(t.name, '')) LIKE LOWER(?))"
+                    "(m.title LIKE ? ESCAPE '\\' "
+                        + "OR COALESCE(m.title_myanmar, '') LIKE ? ESCAPE '\\' "
+                        + "OR COALESCE(t.name, '') LIKE ? ESCAPE '\\')"
                 )
                 values.append(pattern)
                 values.append(pattern)
