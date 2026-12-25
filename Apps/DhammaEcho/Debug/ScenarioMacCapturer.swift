@@ -1,6 +1,7 @@
 #if os(macOS) && DEBUG
 import AppKit
 import CoreGraphics
+import Darwin
 import ImageIO
 import PDFKit
 import UniformTypeIdentifiers
@@ -34,8 +35,8 @@ enum ScenarioMacCapturer {
             $0.sheetParent == nil && $0.frame.width >= 500
         }) ?? NSApplication.shared.windows.first(where: { $0.sheetParent == nil })
                 ?? NSApplication.shared.windows.first else {
-            NSApplication.shared.terminate(nil)
-            return
+            fflush(stdout)
+            Darwin.exit(0)
         }
 
         let anchorWindowID = Self.bottomNormalWindowNumber()
@@ -101,7 +102,8 @@ enum ScenarioMacCapturer {
         }
 
         _ = model
-        NSApplication.shared.terminate(nil)
+        fflush(stdout)
+        Darwin.exit(0)
     }
 
     private static func bottomNormalWindowNumber() -> Int {

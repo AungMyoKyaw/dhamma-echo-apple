@@ -123,6 +123,9 @@ public final class AppModel {
         let isScenario: Bool
         #if DEBUG
         isScenario = ScenarioRunner.currentScenarioID != nil
+        if isScenario {
+            self.showMenuBarExtra = false
+        }
         #else
         isScenario = false
         #endif

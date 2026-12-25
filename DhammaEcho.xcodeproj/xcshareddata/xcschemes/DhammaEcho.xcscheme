@@ -39,6 +39,17 @@
       </MacroExpansion>
       <Testables>
          <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5D979C86BC7D51ED0A5DD9C9"
+               BuildableName = "DhammaEchoTests.xctest"
+               BlueprintName = "DhammaEchoTests"
+               ReferencedContainer = "container:DhammaEcho.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"

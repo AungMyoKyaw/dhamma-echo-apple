@@ -3,16 +3,15 @@ import argparse
 import concurrent.futures
 import datetime
 import json
-import os
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 from PIL import Image, ImageStat
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DD = Path("/tmp/DhammaEcho-DerivedData/Build/Products")
+DERIVED_DATA = Path("/tmp/DhammaEcho-DerivedData")
+DD = DERIVED_DATA / "Build" / "Products"
 MAC_APP_BIN = DD / "Debug" / "Dhamma Echo.app" / "Contents" / "MacOS" / "Dhamma Echo"
 IOS_APP = DD / "Debug-iphonesimulator" / "Dhamma Echo.app"
 WATCH_APP = DD / "Debug-watchsimulator" / "Dhamma Echo Watch.app"
@@ -49,63 +48,76 @@ IPAD_UDID = ""
 WATCH46_UDID = ""
 WATCHULTRA_UDID = ""
 
+# Slots 01..10 match APPSTORE_PICKS 1-to-1 for canonical media_manifest.py pairing.
 MAIN_SCENARIOS = [
     ("01-home-listening-light", "Returning listener Home Listening Room (Raw Cotton Light)"),
-    ("02-home-listening-dark", "Evening meditation Home Listening Room (Monastic Lacquer Dark)"),
-    ("03-home-first-launch-empty-light", "First-launch quiet room empty state onboarding"),
-    ("04-explore-search-filters-light", "Explore 47,960 teachings with filters"),
-    ("05-explore-audio-dark", "Explore 29,070 MP3 audio discourses (Dark)"),
-    ("06-explore-video-dhamma-light", "Explore 14,474 MP4 video teachings"),
-    ("07-explore-ebooks-manuscripts-light", "Explore 2,486 PDF eBook manuscripts"),
-    ("08-teachers-directory-light", "Browse 256 Dhamma teachers directory"),
-    ("09-teachers-featured-dark", "Featured teachers filter showcase (Dark)"),
-    ("10-teacher-detail-profile-light", "Teacher profile, collections, and discourses"),
-    ("11-collections-featured-light", "Browse 1,315 series collections (Featured First)"),
-    ("12-collection-detail-series-light", "Multi-track retreat collection detail & numbered tracks"),
-    ("13-library-favorites-light", "Saved Favorites synced privately across Apple devices"),
-    ("14-library-history-light", "Recent Listening History with resume progress bars"),
-    ("15-library-offline-downloads-light", "Offline downloaded MP3s & PDFs with Watch transfer status"),
-    ("16-library-up-next-queue-light", "Up Next session queue management"),
-    ("17-now-playing-sheet-light", "Full Now Playing room with portrait, scrubber, speed & Sleep Timer"),
-    ("18-quick-jump-search-light", "Quick Jump omni-search across Teachers, Collections & Talks"),
-    ("19-pdf-manuscript-reader-light", "Native in-app PDFKit Dhamma manuscript reader"),
-    ("20-settings-icloud-privacy-light", "Appearance, playback speed & Private iCloud Sync settings"),
+    ("02-now-playing-sheet-light", "Full Now Playing room with portrait, scrubber, speed & Sleep Timer"),
+    ("03-explore-search-filters-light", "Explore 47,960 teachings with filters"),
+    ("04-teacher-detail-profile-light", "Teacher profile, collections, and discourses"),
+    ("05-collection-detail-series-light", "Multi-track retreat collection detail & numbered tracks"),
+    ("06-pdf-manuscript-reader-light", "Native in-app PDFKit Dhamma manuscript reader"),
+    ("07-library-offline-downloads-light", "Offline downloaded MP3s & PDFs with Watch transfer status"),
+    ("08-quick-jump-search-light", "Quick Jump omni-search across Teachers, Collections & Talks"),
+    ("09-home-listening-dark", "Evening meditation Home Listening Room (Monastic Lacquer Dark)"),
+    ("10-settings-icloud-privacy-light", "Appearance, playback speed & Private iCloud Sync settings"),
+    ("11-home-first-launch-empty-light", "First-launch quiet room empty state onboarding"),
+    ("12-explore-audio-dark", "Explore MP3 audio discourses (Dark)"),
+    ("13-explore-video-dhamma-light", "Explore MP4 video teachings"),
+    ("14-explore-ebooks-manuscripts-light", "Explore PDF eBook manuscripts"),
+    ("15-teachers-directory-light", "Browse Dhamma teachers directory"),
+    ("16-teachers-featured-dark", "Featured teachers filter showcase (Dark)"),
+    ("17-collections-featured-light", "Browse series collections (Featured First)"),
+    ("18-library-favorites-light", "Saved Favorites synced privately across Apple devices"),
+    ("19-library-history-light", "Recent Listening History with resume progress bars"),
+    ("20-library-up-next-queue-light", "Up Next session queue management"),
 ]
 
+# Slots 01..05 match WATCH_APPSTORE_PICKS 1-to-1 for canonical media_manifest.py pairing.
 WATCH_SCENARIOS = [
-    ("01-watch-now-playing-active", WATCH46_UDID, (416, 496), "Standalone Apple Watch playback with speed & Sleep Timer"),
-    ("02-watch-iphone-remote-control", WATCH46_UDID, (416, 496), "iPhone remote playback control from wrist"),
-    ("03-watch-offline-tracks-populated", WATCH46_UDID, (416, 496), "Offline MP3 talks stored on Apple Watch"),
-    ("04-watch-offline-tracks-empty", WATCH46_UDID, (416, 496), "No Offline Audio guidance empty state"),
-    ("05-watch-synced-library-populated", WATCH46_UDID, (416, 496), "Synced Up Next, Recent & Favorites library on Watch"),
-    ("06-watch-synced-library-waiting", WATCH46_UDID, (416, 496), "Waiting for iPhone initial sync empty state"),
-    ("07-watch-smart-stack-widgets", WATCH46_UDID, (416, 496), "Smart Stack Continue Listening widgets (Rectangular/Circular/Inline)"),
-    ("08-watch-ultra-now-playing", WATCHULTRA_UDID, (422, 514), "Apple Watch Ultra 49mm active Now Playing"),
+    ("01-watch-now-playing-active", "46", (416, 496), "Standalone Apple Watch playback with speed & Sleep Timer"),
+    ("02-watch-offline-tracks-populated", "46", (416, 496), "Offline MP3 talks stored on Apple Watch"),
+    ("03-watch-synced-library-populated", "46", (416, 496), "Synced Up Next, Recent & Favorites library on Watch"),
+    ("04-watch-iphone-remote-control", "46", (416, 496), "iPhone remote playback control from wrist"),
+    ("05-watch-smart-stack-widgets", "46", (416, 496), "Smart Stack Continue Listening widgets"),
+    ("06-watch-offline-tracks-empty", "46", (416, 496), "No Offline Audio guidance empty state"),
+    ("07-watch-synced-library-waiting", "46", (416, 496), "Waiting for iPhone initial sync empty state"),
+    ("08-watch-ultra-now-playing", "ultra", (422, 514), "Apple Watch Ultra 49mm active Now Playing"),
 ]
 
 APPSTORE_PICKS = [
     ("01-home-listening-light", "01-listening-room.png"),
-    ("17-now-playing-sheet-light", "02-now-playing.png"),
-    ("04-explore-search-filters-light", "03-explore-catalogue.png"),
-    ("10-teacher-detail-profile-light", "04-teacher-profile.png"),
-    ("12-collection-detail-series-light", "05-collection-series.png"),
-    ("19-pdf-manuscript-reader-light", "06-pdf-manuscript-reader.png"),
-    ("15-library-offline-downloads-light", "07-offline-downloads.png"),
-    ("18-quick-jump-search-light", "08-quick-jump-search.png"),
-    ("02-home-listening-dark", "09-monastic-lacquer-dark.png"),
-    ("20-settings-icloud-privacy-light", "10-private-icloud-sync.png"),
+    ("02-now-playing-sheet-light", "02-now-playing.png"),
+    ("03-explore-search-filters-light", "03-explore-catalogue.png"),
+    ("04-teacher-detail-profile-light", "04-teacher-profile.png"),
+    ("05-collection-detail-series-light", "05-collection-series.png"),
+    ("06-pdf-manuscript-reader-light", "06-pdf-manuscript-reader.png"),
+    ("07-library-offline-downloads-light", "07-offline-downloads.png"),
+    ("08-quick-jump-search-light", "08-quick-jump-search.png"),
+    ("09-home-listening-dark", "09-monastic-lacquer-dark.png"),
+    ("10-settings-icloud-privacy-light", "10-private-icloud-sync.png"),
 ]
 
 WATCH_APPSTORE_PICKS = [
     ("01-watch-now-playing-active", "01-watch-now-playing.png"),
-    ("03-watch-offline-tracks-populated", "02-watch-offline-audio.png"),
-    ("05-watch-synced-library-populated", "03-watch-synced-library.png"),
-    ("02-watch-iphone-remote-control", "04-watch-iphone-remote.png"),
-    ("07-watch-smart-stack-widgets", "05-watch-smart-stack-widgets.png"),
+    ("02-watch-offline-tracks-populated", "02-watch-offline-audio.png"),
+    ("03-watch-synced-library-populated", "03-watch-synced-library.png"),
+    ("04-watch-iphone-remote-control", "04-watch-iphone-remote.png"),
+    ("05-watch-smart-stack-widgets", "05-watch-smart-stack-widgets.png"),
 ]
 
-def run(cmd, check=True, timeout=60):
+
+def run(cmd, check=True, timeout=180):
     return subprocess.run(cmd, check=check, capture_output=True, text=True, timeout=timeout)
+
+
+def build_all_targets():
+    print("[build] Building macOS, iOS Simulator, and watchOS Simulator into /tmp/DhammaEcho-DerivedData...", flush=True)
+    common = ["-project", str(REPO_ROOT / "DhammaEcho.xcodeproj"), "-derivedDataPath", str(DERIVED_DATA),
+              "-configuration", "Debug", "CODE_SIGNING_ALLOWED=NO", "build"]
+    run(["xcodebuild", "-scheme", "DhammaEcho", "-destination", "platform=macOS", *common], timeout=600)
+    run(["xcodebuild", "-scheme", "DhammaEcho", "-destination", "generic/platform=iOS Simulator", *common], timeout=600)
+    run(["xcodebuild", "-scheme", "DhammaEchoWatch", "-destination", "generic/platform=watchOS Simulator", *common], timeout=600)
+
 
 def flatten_and_verify_png(path: Path, expected_size: tuple[int, int]) -> dict:
     with Image.open(path) as im:
@@ -126,6 +138,7 @@ def flatten_and_verify_png(path: Path, expected_size: tuple[int, int]) -> dict:
         "colorMode": "RGB",
     }
 
+
 def capture_macos_queue() -> list[dict]:
     out_dir = SCENARIOS_DIR / "macos"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -135,7 +148,7 @@ def capture_macos_queue() -> list[dict]:
         if out_path.exists():
             out_path.unlink()
         print(f"[macOS] Capturing {scenario_id}...", flush=True)
-        run([str(MAC_APP_BIN), "--scenario", scenario_id, "--capture-output", str(out_path)], timeout=30)
+        run([str(MAC_APP_BIN), "--scenario", scenario_id, "--capture-output", str(out_path)], timeout=45)
         meta = flatten_and_verify_png(out_path, (2880, 1800))
         results.append({
             "platform": "macos",
@@ -147,6 +160,7 @@ def capture_macos_queue() -> list[dict]:
         })
     return results
 
+
 def capture_ios_simulator_queue(platform_name: str, udid: str, expected_size: tuple[int, int]) -> list[dict]:
     out_dir = SCENARIOS_DIR / platform_name
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -154,14 +168,8 @@ def capture_ios_simulator_queue(platform_name: str, udid: str, expected_size: tu
     run(["xcrun", "simctl", "install", udid, str(IOS_APP)])
     run([
         "xcrun", "simctl", "status_bar", udid, "override",
-        "--time", "9:41",
-        "--dataNetwork", "wifi",
-        "--wifiMode", "active",
-        "--wifiBars", "3",
-        "--cellularMode", "active",
-        "--cellularBars", "4",
-        "--batteryState", "charged",
-        "--batteryLevel", "100",
+        "--time", "9:41", "--dataNetwork", "wifi", "--wifiMode", "active", "--wifiBars", "3",
+        "--cellularMode", "active", "--cellularBars", "4", "--batteryState", "charged", "--batteryLevel", "100",
     ], check=False)
 
     results = []
@@ -192,12 +200,14 @@ def capture_ios_simulator_queue(platform_name: str, udid: str, expected_size: tu
     run(["xcrun", "simctl", "terminate", udid, "com.aungmyokyaw.dhammaecho"], check=False)
     return results
 
+
 def capture_watch_queue() -> list[dict]:
     out_dir = SCENARIOS_DIR / "watchos"
     out_dir.mkdir(parents=True, exist_ok=True)
     installed = set()
     results = []
-    for scenario_id, udid, expected_size, story in WATCH_SCENARIOS:
+    for scenario_id, target_key, expected_size, story in WATCH_SCENARIOS:
+        udid = WATCHULTRA_UDID if target_key == "ultra" else WATCH46_UDID
         if udid not in installed:
             run(["xcrun", "simctl", "boot", udid], check=False)
             run(["xcrun", "simctl", "install", udid, str(WATCH_APP)])
@@ -221,6 +231,7 @@ def capture_watch_queue() -> list[dict]:
         run(["xcrun", "simctl", "terminate", udid, "com.aungmyokyaw.dhammaecho.watchkitapp"], check=False)
     return results
 
+
 def populate_appstore_sets():
     mapping = [
         ("macos", "macos", APPSTORE_PICKS),
@@ -235,29 +246,34 @@ def populate_appstore_sets():
         for scenario_id, dst_name in picks:
             src_file = SCENARIOS_DIR / src_plat / f"{scenario_id}.png"
             dst_file = dst_dir / dst_name
-            shutil.copy2(src_file, dst_file)
+            shutil.copyfile(src_file, dst_file)
             with Image.open(dst_file) as im:
-                w, h = im.size
+                width, height = im.size
                 mode = im.mode
             appstore_entries.append({
                 "storePlatform": dst_plat,
                 "filename": dst_name,
                 "sourceScenario": scenario_id,
-                "width": w,
-                "height": h,
+                "width": width,
+                "height": height,
                 "mode": mode,
                 "bytes": dst_file.stat().st_size,
             })
     return appstore_entries
 
+
 def main():
     global IPHONE_UDID, IPAD_UDID, WATCH46_UDID, WATCHULTRA_UDID
     parser = argparse.ArgumentParser(description="Capture App Store scenario screenshots dynamically.")
+    parser.add_argument("--skip-build", action="store_true", help="Reuse existing binaries in /tmp/DhammaEcho-DerivedData")
     parser.add_argument("--iphone-udid", default=None)
     parser.add_argument("--ipad-udid", default=None)
     parser.add_argument("--watch46-udid", default=None)
     parser.add_argument("--watch-ultra-udid", default=None)
     args = parser.parse_args()
+
+    if not args.skip_build:
+        build_all_targets()
 
     IPHONE_UDID = args.iphone_udid or discover_simulator_udid(["iPhone 17 Pro Max", "Pro Max"], "iPhone")
     IPAD_UDID = args.ipad_udid or discover_simulator_udid(["iPad Pro 13-inch", "iPad Pro"], "iPad")
@@ -265,9 +281,9 @@ def main():
     WATCHULTRA_UDID = args.watch_ultra_udid or discover_simulator_udid(["Ultra"], "Apple Watch")
 
     start = time.time()
-    for _d in (SCENARIOS_DIR, APPSTORE_DIR):
-        if _d.exists():
-            shutil.rmtree(_d)
+    for target_dir in (SCENARIOS_DIR, APPSTORE_DIR):
+        if target_dir.exists():
+            shutil.rmtree(target_dir)
     SCENARIOS_DIR.mkdir(parents=True, exist_ok=True)
     APPSTORE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -290,9 +306,13 @@ def main():
         "scenarios": all_records,
         "appstore": appstore_records,
     }
-    manifest_path = OUT_ROOT / "raw" / "scenarios-manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (OUT_ROOT / "raw" / "scenarios-manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+    manifest_tool = Path.home() / "my-home" / "tooling" / "media_manifest.py"
+    if manifest_tool.is_file():
+        subprocess.run(["python3", str(manifest_tool), str(REPO_ROOT)], check=True)
     print(f"DONE: {len(all_records)} scenario captures + {len(appstore_records)} App Store assets in {manifest['durationSeconds']}s", flush=True)
+
 
 if __name__ == "__main__":
     main()
