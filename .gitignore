@@ -17,3 +17,13 @@ xcuserdata/
 build/
 submission-assets/
 .audit/
+
+# YouTube uploader local artifacts & secrets (defense in depth)
+scripts/youtube/.venv/
+scripts/youtube/cache/
+scripts/youtube/state.json
+scripts/youtube/*.log
+client_secrets.json
+token.json
+__pycache__/
+*.pyc
