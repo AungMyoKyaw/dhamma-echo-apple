@@ -23,4 +23,9 @@ echo "Verified Resources/dhamma.db (${DB_SIZE} bytes)"
 
 echo "--- Running DhammaCore unit tests ---"
 swift test --package-path "${REPO_ROOT}/Packages/DhammaCore"
+
+if command -v swiftlint >/dev/null 2>&1; then
+  echo "--- Running SwiftLint (--strict) ---"
+  (cd "${REPO_ROOT}" && swiftlint lint --strict)
+fi
 echo "=== ci_post_clone complete ==="

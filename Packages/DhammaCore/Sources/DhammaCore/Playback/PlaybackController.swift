@@ -42,6 +42,9 @@ public final class PlaybackController {
     private var sleepTimerTask: Task<Void, Never>?
     private var lastPersistedTime: Double = -10
     private var lastPersistedTalkId: Int64?
+    #if DEBUG
+    private var isScenarioPreviewActive = false
+    #endif
 
     private var onPersistResume: (@MainActor (Int64, Double, Double) async -> Void)?
     private var onAdvanceNext: (@MainActor () async -> Void)?
@@ -79,6 +82,9 @@ public final class PlaybackController {
         }
 
         errorMessage = nil
+        #if DEBUG
+        isScenarioPreviewActive = false
+        #endif
         currentTalk = talk
         currentTime = max(0, startPosition)
         duration = 0
@@ -133,6 +139,9 @@ public final class PlaybackController {
 
     public func resume() {
         guard currentTalk != nil else { return }
+        #if DEBUG
+        isScenarioPreviewActive = false
+        #endif
         configureAudioSessionIfNeeded()
         avPlayer.playImmediately(atRate: playbackRate)
         isPlaying = true
@@ -141,6 +150,9 @@ public final class PlaybackController {
     }
 
     public func pause() {
+        #if DEBUG
+        isScenarioPreviewActive = false
+        #endif
         avPlayer.pause()
         isPlaying = false
         persistCurrentResume(force: true)
@@ -149,6 +161,9 @@ public final class PlaybackController {
     }
 
     public func stop() {
+        #if DEBUG
+        isScenarioPreviewActive = false
+        #endif
         persistCurrentResume(force: true)
         avPlayer.pause()
         avPlayer.replaceCurrentItem(with: nil)
@@ -222,6 +237,7 @@ public final class PlaybackController {
         sleepRemaining: TimeInterval? = nil,
         errorMessage: String? = nil
     ) {
+        isScenarioPreviewActive = true
         avPlayer.pause()
         self.currentTalk = talk
         self.isPlaying = isPlaying
@@ -349,6 +365,9 @@ public final class PlaybackController {
         timeControlObservation = avPlayer.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                #if DEBUG
+                guard !self.isScenarioPreviewActive else { return }
+                #endif
                 switch player.timeControlStatus {
                 case .waitingToPlayAtSpecifiedRate:
                     self.isBuffering = true

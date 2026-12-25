@@ -5,6 +5,7 @@ public enum SyncableRecordKind: String, Codable, Sendable {
     case favorite = "Favorite"
     case history = "History"
     case resume = "Resume"
+    case bookmark = "Bookmark"
     case queue = "Queue"
     case settings = "Settings"
 }
@@ -26,15 +27,17 @@ public struct PendingSyncChange: Equatable, Hashable, Codable, Sendable {
 /// Per-user local SQLite store (`state.sqlite`) managing favorites, history, resume positions,
 /// playback queue, settings, local-only downloads, and CloudKit `CKSyncEngine` change tracking.
 public final class UserStateStore: Sendable {
-    private let dbWriter: any DatabaseWriter
+    let dbWriter: any DatabaseWriter
 
     public init(databaseURL: URL) throws {
         let dir = databaseURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var config = Configuration()
+        config.busyMode = .timeout(5.0)
         config.prepareDatabase { db in
             try db.execute(sql: "PRAGMA journal_mode = WAL")
             try db.execute(sql: "PRAGMA synchronous = NORMAL")
+            try db.execute(sql: "PRAGMA foreign_keys = ON")
         }
         let pool = try DatabasePool(path: databaseURL.path, configuration: config)
         self.dbWriter = pool
@@ -42,9 +45,19 @@ public final class UserStateStore: Sendable {
     }
 
     public init(inMemory: Bool = true) throws {
-        let queue = try DatabaseQueue()
+        var config = Configuration()
+        config.busyMode = .timeout(5.0)
+        config.prepareDatabase { db in
+            try db.execute(sql: "PRAGMA foreign_keys = ON")
+        }
+        let queue = try DatabaseQueue(configuration: config)
         self.dbWriter = queue
         try Self.migrate(queue)
+    }
+
+    /// Creates a fallback in-memory store without force-unwrapping. Throws only if SQLite itself cannot initialize.
+    public static func openFallbackInMemory() -> UserStateStore? {
+        try? UserStateStore(inMemory: true)
     }
 
     private static func migrate(_ writer: any DatabaseWriter) throws {
@@ -88,6 +101,30 @@ public final class UserStateStore: Sendable {
             );
             """)
         }
+        migrator.registerMigration("v2_sync_metadata_and_bookmarks") { db in
+            try db.execute(sql: """
+            CREATE TABLE IF NOT EXISTS sync_record_metadata (
+                record_kind TEXT NOT NULL,
+                record_key TEXT NOT NULL,
+                system_fields BLOB NOT NULL,
+                PRIMARY KEY (record_kind, record_key)
+            );
+            CREATE TABLE IF NOT EXISTS bookmarks (
+                id TEXT PRIMARY KEY,
+                talk_id INTEGER NOT NULL,
+                position REAL NOT NULL DEFAULT 0,
+                page_index INTEGER,
+                note TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_bookmarks_talk_id ON bookmarks(talk_id, created_at DESC);
+            """)
+            let columns = try Row.fetchAll(db, sql: "PRAGMA table_info(resume)")
+            let hasPageIndex = columns.contains { ($0["name"] as String?) == "page_index" }
+            if !hasPageIndex {
+                try db.execute(sql: "ALTER TABLE resume ADD COLUMN page_index INTEGER NOT NULL DEFAULT 0")
+            }
+        }
         try migrator.migrate(writer)
     }
 
@@ -110,15 +147,30 @@ public final class UserStateStore: Sendable {
             var resumes: [Int64: ResumeEntry] = [:]
             for row in try Row.fetchAll(
                 db,
-                sql: "SELECT talk_id, position, duration, updated_at FROM resume"
+                sql: "SELECT talk_id, position, duration, page_index, updated_at FROM resume"
             ) {
                 let entry = ResumeEntry(
                     talkId: row["talk_id"],
                     position: row["position"],
                     duration: row["duration"],
+                    pageIndex: row["page_index"] ?? 0,
                     updatedAt: row["updated_at"]
                 )
                 resumes[entry.talkId] = entry
+            }
+
+            let bookmarks = try Row.fetchAll(
+                db,
+                sql: "SELECT id, talk_id, position, page_index, note, created_at FROM bookmarks ORDER BY created_at DESC"
+            ).map { row in
+                StudyBookmark(
+                    id: row["id"],
+                    talkId: row["talk_id"],
+                    position: row["position"],
+                    pageIndex: row["page_index"],
+                    note: row["note"] ?? "",
+                    createdAt: row["created_at"]
+                )
             }
 
             let queue: [Int64] = try Int64.fetchAll(
@@ -147,6 +199,7 @@ public final class UserStateStore: Sendable {
                 favorites: favorites,
                 history: history,
                 resumes: resumes,
+                bookmarks: bookmarks,
                 queue: queue,
                 downloads: downloads,
                 settings: settings,
@@ -251,20 +304,22 @@ public final class UserStateStore: Sendable {
         try await dbWriter.write { db in
             if let existing = try Row.fetchOne(
                 db,
-                sql: "SELECT position, duration, updated_at FROM resume WHERE talk_id = ?",
+                sql: "SELECT position, duration, page_index, updated_at FROM resume WHERE talk_id = ?",
                 arguments: [entry.talkId]
             ) {
                 let existingUpdated: Int64 = existing["updated_at"]
                 let existingPos: Double = existing["position"]
+                let existingPage: Int = existing["page_index"] ?? 0
                 if !recordPendingSync {
-                    // Remote merge: newest timestamp wins; tie-breaker favors further progress.
                     if existingUpdated > entry.updatedAt { return }
-                    if existingUpdated == entry.updatedAt && existingPos >= entry.position { return }
+                    if existingUpdated == entry.updatedAt && existingPos >= entry.position && existingPage >= entry.pageIndex {
+                        return
+                    }
                 }
             }
             try db.execute(
-                sql: "INSERT OR REPLACE INTO resume (talk_id, position, duration, updated_at) VALUES (?, ?, ?, ?)",
-                arguments: [entry.talkId, entry.position, entry.duration, entry.updatedAt]
+                sql: "INSERT OR REPLACE INTO resume (talk_id, position, duration, page_index, updated_at) VALUES (?, ?, ?, ?, ?)",
+                arguments: [entry.talkId, entry.position, entry.duration, entry.pageIndex, entry.updatedAt]
             )
             if recordPendingSync {
                 try Self.markPending(db, kind: .resume, key: "\(entry.talkId)", isDeletion: false, at: entry.updatedAt)
@@ -420,11 +475,11 @@ public final class UserStateStore: Sendable {
 
     // MARK: - Internal Helpers
 
-    private static func unixNow() -> Int64 {
+    static func unixNow() -> Int64 {
         Int64(Date().timeIntervalSince1970)
     }
 
-    private static func markPending(
+    static func markPending(
         _ db: Database,
         kind: SyncableRecordKind,
         key: String,
@@ -440,18 +495,18 @@ public final class UserStateStore: Sendable {
         )
     }
 
-    private static func readKV(_ db: Database, key: String) -> String? {
+    static func readKV(_ db: Database, key: String) -> String? {
         try? String.fetchOne(db, sql: "SELECT value FROM kv_store WHERE key = ?", arguments: [key])
     }
 
-    private static func writeKV(_ db: Database, key: String, value: String) throws {
+    static func writeKV(_ db: Database, key: String, value: String) throws {
         try db.execute(
             sql: "INSERT OR REPLACE INTO kv_store (key, value) VALUES (?, ?)",
             arguments: [key, value]
         )
     }
 
-    private static func readSettings(_ db: Database) -> PlaybackSettings {
+    static func readSettings(_ db: Database) -> PlaybackSettings {
         guard let raw = readKV(db, key: "settings"),
               let data = raw.data(using: .utf8),
               var decoded = try? JSONDecoder().decode(PlaybackSettings.self, from: data) else {
@@ -461,7 +516,7 @@ public final class UserStateStore: Sendable {
         return decoded
     }
 
-    private static func readCurrentTalkId(_ db: Database) -> Int64? {
+    static func readCurrentTalkId(_ db: Database) -> Int64? {
         readKV(db, key: "current_talk_id").flatMap(Int64.init)
     }
 }

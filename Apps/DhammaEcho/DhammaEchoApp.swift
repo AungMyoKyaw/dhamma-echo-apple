@@ -98,6 +98,23 @@ struct RootShellView: View {
             #endif
         }
         .tint(palette.lacquer)
+        .overlay(alignment: .top) {
+            if let error = model.bootstrapError {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(palette.danger)
+                    Text(error)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(2)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(palette.dangerSoft, in: Capsule())
+                .overlay(Capsule().strokeBorder(palette.danger.opacity(0.4), lineWidth: 1))
+                .padding(.top, 8)
+            }
+        }
         .overlay(alignment: toastAlignment) {
             if let toast = model.toastMessage {
                 toastBanner(message: toast, palette: palette)

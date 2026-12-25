@@ -3,10 +3,38 @@ import Foundation
 public enum AppIdentifiers {
     public static let bundleIdentifier = "com.aungmyokyaw.dhammaecho"
     public static let watchBundleIdentifier = "com.aungmyokyaw.dhammaecho.watchkitapp"
+    #if os(macOS)
+    public static let appGroupIdentifier = "ZSQUH7GKC5.group.com.aungmyokyaw.dhammaecho"
+    #else
     public static let appGroupIdentifier = "group.com.aungmyokyaw.dhammaecho"
+    #endif
     public static let cloudKitContainerIdentifier = "iCloud.com.aungmyokyaw.dhammaecho"
     public static let widgetSnapshotFileName = "widget-resume-snapshot.json"
     public static let watchLibrarySnapshotFileName = "watch-library-snapshot.json"
+}
+
+public enum AppLanguage: String, CaseIterable, Codable, Sendable, Identifiable {
+    case system
+    case english
+    case myanmar
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .system: String(localized: "System")
+        case .english: "English"
+        case .myanmar: "မြန်မာ"
+        }
+    }
+
+    public var locale: Locale {
+        switch self {
+        case .system: Locale.autoupdatingCurrent
+        case .english: Locale(identifier: "en")
+        case .myanmar: Locale(identifier: "my")
+        }
+    }
 }
 
 public enum ThemePreference: String, CaseIterable, Codable, Sendable, Identifiable {
@@ -99,6 +127,8 @@ public struct PlaybackSettings: Equatable, Codable, Sendable {
     public var muted: Bool
     public var repeatMode: RepeatMode
     public var iCloudSyncEnabled: Bool
+    public var includeArchivalFormats: Bool
+    public var appLanguage: AppLanguage
     public var updatedAt: Int64
 
     public init(
@@ -109,6 +139,8 @@ public struct PlaybackSettings: Equatable, Codable, Sendable {
         muted: Bool = false,
         repeatMode: RepeatMode = .off,
         iCloudSyncEnabled: Bool = true,
+        includeArchivalFormats: Bool = false,
+        appLanguage: AppLanguage = .system,
         updatedAt: Int64 = Int64(Date().timeIntervalSince1970)
     ) {
         self.playbackRate = playbackRate
@@ -118,7 +150,24 @@ public struct PlaybackSettings: Equatable, Codable, Sendable {
         self.muted = muted
         self.repeatMode = repeatMode
         self.iCloudSyncEnabled = iCloudSyncEnabled
+        self.includeArchivalFormats = includeArchivalFormats
+        self.appLanguage = appLanguage
         self.updatedAt = updatedAt
+        self.sanitize()
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.playbackRate = try container.decodeIfPresent(Float.self, forKey: .playbackRate) ?? 1.0
+        self.browseLimit = try container.decodeIfPresent(Int.self, forKey: .browseLimit) ?? 100
+        self.theme = try container.decodeIfPresent(ThemePreference.self, forKey: .theme) ?? .system
+        self.volume = try container.decodeIfPresent(Float.self, forKey: .volume) ?? 1.0
+        self.muted = try container.decodeIfPresent(Bool.self, forKey: .muted) ?? false
+        self.repeatMode = try container.decodeIfPresent(RepeatMode.self, forKey: .repeatMode) ?? .off
+        self.iCloudSyncEnabled = try container.decodeIfPresent(Bool.self, forKey: .iCloudSyncEnabled) ?? true
+        self.includeArchivalFormats = try container.decodeIfPresent(Bool.self, forKey: .includeArchivalFormats) ?? false
+        self.appLanguage = try container.decodeIfPresent(AppLanguage.self, forKey: .appLanguage) ?? .system
+        self.updatedAt = try container.decodeIfPresent(Int64.self, forKey: .updatedAt) ?? 0
         self.sanitize()
     }
 
@@ -160,18 +209,54 @@ public struct ResumeEntry: Equatable, Hashable, Codable, Sendable {
     public let talkId: Int64
     public let position: Double
     public let duration: Double
+    public let pageIndex: Int
     public let updatedAt: Int64
 
-    public init(talkId: Int64, position: Double, duration: Double, updatedAt: Int64) {
+    public init(talkId: Int64, position: Double, duration: Double, pageIndex: Int = 0, updatedAt: Int64) {
         self.talkId = talkId
         self.position = max(0, position)
         self.duration = max(0, duration)
+        self.pageIndex = max(0, pageIndex)
         self.updatedAt = updatedAt
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.talkId = try container.decode(Int64.self, forKey: .talkId)
+        self.position = max(0, try container.decode(Double.self, forKey: .position))
+        self.duration = max(0, try container.decodeIfPresent(Double.self, forKey: .duration) ?? 0)
+        self.pageIndex = max(0, try container.decodeIfPresent(Int.self, forKey: .pageIndex) ?? 0)
+        self.updatedAt = try container.decode(Int64.self, forKey: .updatedAt)
     }
 
     public var progress: Double {
         guard duration > 0 else { return 0 }
         return min(max(position / duration, 0), 1)
+    }
+}
+
+public struct StudyBookmark: Identifiable, Equatable, Hashable, Codable, Sendable {
+    public let id: String
+    public let talkId: Int64
+    public let position: Double
+    public let pageIndex: Int?
+    public let note: String
+    public let createdAt: Int64
+
+    public init(
+        id: String = UUID().uuidString.lowercased(),
+        talkId: Int64,
+        position: Double = 0,
+        pageIndex: Int? = nil,
+        note: String = "",
+        createdAt: Int64 = Int64(Date().timeIntervalSince1970)
+    ) {
+        self.id = id
+        self.talkId = talkId
+        self.position = max(0, position)
+        self.pageIndex = pageIndex.map { max(0, $0) }
+        self.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.createdAt = createdAt
     }
 }
 
@@ -193,6 +278,7 @@ public struct UserStateSnapshot: Equatable, Sendable {
     public let favorites: [FavoriteEntry]
     public let history: [HistoryEntry]
     public let resumes: [Int64: ResumeEntry]
+    public let bookmarks: [StudyBookmark]
     public let queue: [Int64]
     public let downloads: [Int64: DownloadRecord]
     public let settings: PlaybackSettings
@@ -202,6 +288,7 @@ public struct UserStateSnapshot: Equatable, Sendable {
         favorites: [],
         history: [],
         resumes: [:],
+        bookmarks: [],
         queue: [],
         downloads: [:],
         settings: PlaybackSettings(),
@@ -212,6 +299,7 @@ public struct UserStateSnapshot: Equatable, Sendable {
         favorites: [FavoriteEntry],
         history: [HistoryEntry],
         resumes: [Int64: ResumeEntry],
+        bookmarks: [StudyBookmark] = [],
         queue: [Int64],
         downloads: [Int64: DownloadRecord],
         settings: PlaybackSettings,
@@ -220,6 +308,7 @@ public struct UserStateSnapshot: Equatable, Sendable {
         self.favorites = favorites
         self.history = history
         self.resumes = resumes
+        self.bookmarks = bookmarks
         self.queue = queue
         self.downloads = downloads
         self.settings = settings

@@ -79,14 +79,15 @@ enum ScenarioMacCapturer {
         }
 
         _ = runScreenCapture(windowNumber: window.windowNumber, to: tempMain)
-        var sheetImage: CGImage?
-        if let sheet = window.attachedSheet, runScreenCapture(windowNumber: sheet.windowNumber, to: tempSheet) {
-            sheetImage = loadCGImage(at: tempSheet)
-        }
-
         let baseImage = loadCGImage(at: tempMain) ?? fallbackViewImage(for: window.contentView)
-        if sheetImage == nil, let sheet = window.attachedSheet {
-            sheetImage = fallbackViewImage(for: sheet.contentView)
+        var sheetImage: CGImage?
+        if let sheet = window.attachedSheet {
+            if let captured = runScreenCapture(windowNumber: sheet.windowNumber, to: tempSheet) ? loadCGImage(at: tempSheet) : nil,
+               baseImage == nil || captured.width != baseImage?.width || captured.height != baseImage?.height {
+                sheetImage = captured
+            } else {
+                sheetImage = fallbackViewImage(for: sheet.contentView)
+            }
         }
         let pdfDoc = model.activePDFURL.flatMap { PDFDocument(url: $0) }
         if let baseImage {
@@ -186,7 +187,7 @@ enum ScenarioMacCapturer {
                 let drawW = mediaBox.width * pageScale
                 let drawH = mediaBox.height * pageScale
                 let drawX = originX + (sheetW - drawW) / 2.0
-                let drawY = originY + 28
+                let drawY = originY + 28 + max(0, (contentH - drawH) / 2.0)
                 ctx.saveGState()
                 ctx.translateBy(x: drawX, y: drawY)
                 ctx.scaleBy(x: pageScale, y: pageScale)

@@ -50,6 +50,7 @@ public enum AppRoute: String, CaseIterable, Hashable, Identifiable {
 public final class AppModel {
     public let catalogue: CatalogueStore?
     public let stateStore: UserStateStore
+    public let isUsingFallbackMemoryStore: Bool
     public let syncManager: CloudKitSyncManager
     public let downloadManager: DownloadManager
     public let playback: PlaybackController
@@ -100,28 +101,50 @@ public final class AppModel {
         }
 
         let openedState: UserStateStore
+        let fallbackActive: Bool
         let customDownloadsDir: URL?
         #if DEBUG
         if ScenarioRunner.currentScenarioID != nil {
-            openedState = (try? UserStateStore(inMemory: true))!
+            if let memoryStore = UserStateStore.openFallbackInMemory() {
+                openedState = memoryStore
+            } else {
+                fatalError("Unable to initialize SQLite in-memory store for scenario runner.")
+            }
+            fallbackActive = true
             customDownloadsDir = FileManager.default.temporaryDirectory
                 .appendingPathComponent("DhammaEchoScenarioDownloads", isDirectory: true)
-        } else if let diskStore = try? UserStateStore(databaseURL: AppStoragePaths.userStateDatabaseURL()) {
-            openedState = diskStore
-            customDownloadsDir = nil
         } else {
-            openedState = (try? UserStateStore(inMemory: true))!
+            do {
+                openedState = try UserStateStore(databaseURL: AppStoragePaths.userStateDatabaseURL())
+                fallbackActive = false
+            } catch {
+                guard let memoryStore = UserStateStore.openFallbackInMemory() else {
+                    fatalError("Unable to open local or in-memory SQLite store: \(error.localizedDescription)")
+                }
+                openedState = memoryStore
+                fallbackActive = true
+                self.bootstrapError = "Could not open local state database (\(error.localizedDescription)). "
+                    + "Running in temporary memory mode; iCloud sync is paused to protect your library."
+            }
             customDownloadsDir = nil
         }
         #else
-        if let diskStore = try? UserStateStore(databaseURL: AppStoragePaths.userStateDatabaseURL()) {
-            openedState = diskStore
-        } else {
-            openedState = (try? UserStateStore(inMemory: true))!
+        do {
+            openedState = try UserStateStore(databaseURL: AppStoragePaths.userStateDatabaseURL())
+            fallbackActive = false
+        } catch {
+            guard let memoryStore = UserStateStore.openFallbackInMemory() else {
+                fatalError("Unable to open local or in-memory SQLite store: \(error.localizedDescription)")
+            }
+            openedState = memoryStore
+            fallbackActive = true
+            self.bootstrapError = "Could not open local state database (\(error.localizedDescription)). "
+                + "Running in temporary memory mode; iCloud sync is paused to protect your library."
         }
         customDownloadsDir = nil
         #endif
         self.stateStore = openedState
+        self.isUsingFallbackMemoryStore = fallbackActive
         self.syncManager = CloudKitSyncManager(store: openedState)
         if let customDownloadsDir {
             self.downloadManager = DownloadManager(store: openedState, downloadsDirectory: customDownloadsDir)
@@ -144,7 +167,11 @@ public final class AppModel {
         #endif
         await refreshUserState()
         playback.applySettings(userState.settings)
-        await syncManager.configure(enabled: userState.settings.iCloudSyncEnabled)
+        if isUsingFallbackMemoryStore {
+            await syncManager.configure(enabled: false)
+        } else {
+            await syncManager.configure(enabled: userState.settings.iCloudSyncEnabled)
+        }
         pushWatchSnapshot()
     }
 
@@ -429,8 +456,10 @@ public final class AppModel {
         Task {
             try? await stateStore.saveSettings(next)
             await refreshUserState()
-            await syncManager.configure(enabled: next.iCloudSyncEnabled)
-            await syncManager.schedulePendingChanges()
+            if !isUsingFallbackMemoryStore {
+                await syncManager.configure(enabled: next.iCloudSyncEnabled)
+                await syncManager.schedulePendingChanges()
+            }
         }
     }
 

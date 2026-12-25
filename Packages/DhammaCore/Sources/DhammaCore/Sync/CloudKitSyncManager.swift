@@ -216,11 +216,14 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
                 break
             }
 
+        case let .fetchedDatabaseChanges(changes):
+            await handleFetchedDatabaseChanges(changes, syncEngine: syncEngine)
+
         case let .fetchedRecordZoneChanges(changes):
             await handleFetchedZoneChanges(changes)
 
         case let .sentRecordZoneChanges(sent):
-            await handleSentZoneChanges(sent)
+            await handleSentZoneChanges(sent, syncEngine: syncEngine)
 
         case .willFetchChanges, .willSendChanges:
             await MainActor.run { onStatusChange(.syncing) }
@@ -228,8 +231,7 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
         case .didFetchChanges, .didSendChanges:
             await MainActor.run { onStatusChange(.synced(Date())) }
 
-        case .fetchedDatabaseChanges,
-             .sentDatabaseChanges,
+        case .sentDatabaseChanges,
              .willFetchRecordZoneChanges,
              .didFetchRecordZoneChanges:
             break
@@ -239,13 +241,51 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
         }
     }
 
+    private func handleFetchedDatabaseChanges(
+        _ changes: CKSyncEngine.Event.FetchedDatabaseChanges,
+        syncEngine: CKSyncEngine
+    ) async {
+        let zoneDeleted = changes.deletions.contains { $0.zoneID == zoneID }
+        guard zoneDeleted else { return }
+        await resetAndRecreateZone(syncEngine: syncEngine, reenqueueAll: true)
+    }
+
+    private func resetAndRecreateZone(syncEngine: CKSyncEngine, reenqueueAll: Bool) async {
+        try? await store.clearAllRecordSystemFields()
+        syncEngine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))])
+        if reenqueueAll {
+            try? await store.enqueueAllLocalRecordsForSync()
+        }
+        if let pending = try? await store.pendingSyncChanges(), !pending.isEmpty {
+            let recordChanges: [CKSyncEngine.PendingRecordZoneChange] = pending.map { change in
+                let recordID = CKRecord.ID(
+                    recordName: "\(change.recordKind.rawValue):\(change.recordKey)",
+                    zoneID: zoneID
+                )
+                return change.isDeletion ? .deleteRecord(recordID) : .saveRecord(recordID)
+            }
+            syncEngine.state.add(pendingRecordZoneChanges: recordChanges)
+        }
+    }
+
     private func handleFetchedZoneChanges(_ changes: CKSyncEngine.Event.FetchedRecordZoneChanges) async {
         var mergedAny = false
-        for modification in changes.modifications where await applyRemoteRecord(modification.record) {
-            mergedAny = true
+        for modification in changes.modifications {
+            if let (kind, key) = CloudKitRecordCodec.parseRecordName(modification.record.recordID.recordName) {
+                let fieldsData = CloudKitRecordCodec.archiveSystemFields(of: modification.record)
+                try? await store.saveRecordSystemFields(fieldsData, kind: kind, key: key)
+            }
+            if await CloudKitRecordMapper.applyRemoteRecord(modification.record, to: store) {
+                mergedAny = true
+            }
         }
-        for deletion in changes.deletions where await applyRemoteDeletion(deletion.recordID) {
-            mergedAny = true
+        for deletion in changes.deletions {
+            if let (kind, key) = CloudKitRecordCodec.parseRecordName(deletion.recordID.recordName) {
+                try? await store.deleteRecordSystemFields(kind: kind, key: key)
+            }
+            if await CloudKitRecordMapper.applyRemoteDeletion(deletion.recordID, to: store) {
+                mergedAny = true
+            }
         }
         if mergedAny {
             await onRemoteMerge()
@@ -253,27 +293,78 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
         await MainActor.run { onStatusChange(.synced(Date())) }
     }
 
-    private func handleSentZoneChanges(_ sent: CKSyncEngine.Event.SentRecordZoneChanges) async {
+    private func handleSentZoneChanges(
+        _ sent: CKSyncEngine.Event.SentRecordZoneChanges,
+        syncEngine: CKSyncEngine
+    ) async {
         var cleared: [(SyncableRecordKind, String)] = []
         for saved in sent.savedRecords {
-            if let parsed = parseRecordName(saved.recordID.recordName) {
+            if let parsed = CloudKitRecordCodec.parseRecordName(saved.recordID.recordName) {
+                let fieldsData = CloudKitRecordCodec.archiveSystemFields(of: saved)
+                try? await store.saveRecordSystemFields(fieldsData, kind: parsed.0, key: parsed.1)
                 cleared.append(parsed)
             }
         }
         for deletedID in sent.deletedRecordIDs {
-            if let parsed = parseRecordName(deletedID.recordName) {
+            if let parsed = CloudKitRecordCodec.parseRecordName(deletedID.recordName) {
+                try? await store.deleteRecordSystemFields(kind: parsed.0, key: parsed.1)
                 cleared.append(parsed)
             }
         }
         try? await store.clearPendingSyncChanges(cleared)
 
         var mergedConflict = false
-        for failed in sent.failedRecordSaves
-        where failed.error.code == .serverRecordChanged {
-            if let serverRecord = failed.error.serverRecord,
-               await applyRemoteRecord(serverRecord) {
-                mergedConflict = true
+        var needsZoneRecreate = false
+        var userDeletedZone = false
+        var retrySaves: [CKSyncEngine.PendingRecordZoneChange] = []
+        var serverWonCleared: [(SyncableRecordKind, String)] = []
+
+        for failed in sent.failedRecordSaves {
+            switch failed.error.code {
+            case .serverRecordChanged:
+                guard let serverRecord = failed.error.serverRecord,
+                      let (kind, key) = CloudKitRecordCodec.parseRecordName(serverRecord.recordID.recordName) else {
+                    continue
+                }
+                let fieldsData = CloudKitRecordCodec.archiveSystemFields(of: serverRecord)
+                try? await store.saveRecordSystemFields(fieldsData, kind: kind, key: key)
+
+                let localWins = await CloudKitRecordCodec.localWinsConflict(
+                    kind: kind,
+                    key: key,
+                    serverRecord: serverRecord,
+                    store: store
+                )
+                if localWins {
+                    retrySaves.append(.saveRecord(serverRecord.recordID))
+                } else {
+                    if await CloudKitRecordMapper.applyRemoteRecord(serverRecord, to: store) {
+                        mergedConflict = true
+                    }
+                    serverWonCleared.append((kind, key))
+                }
+
+            case .zoneNotFound:
+                needsZoneRecreate = true
+
+            case .userDeletedZone:
+                userDeletedZone = true
+
+            default:
+                break
             }
+        }
+
+        if !serverWonCleared.isEmpty {
+            try? await store.clearPendingSyncChanges(serverWonCleared)
+        }
+        if !retrySaves.isEmpty {
+            syncEngine.state.add(pendingRecordZoneChanges: retrySaves)
+        }
+        if userDeletedZone {
+            await resetAndRecreateZone(syncEngine: syncEngine, reenqueueAll: true)
+        } else if needsZoneRecreate {
+            await resetAndRecreateZone(syncEngine: syncEngine, reenqueueAll: false)
         }
         if mergedConflict {
             await onRemoteMerge()
@@ -289,147 +380,41 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
         guard !changes.isEmpty else { return nil }
 
         guard let snapshot = try? await store.snapshot() else { return nil }
-        let queueUpdatedAt = (try? await store.queueUpdatedAt()) ?? 0
 
-        return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: changes) { recordID in
-            self.makeRecord(recordID: recordID, snapshot: snapshot, queueUpdatedAt: queueUpdatedAt)
+        var recordsByID: [CKRecord.ID: CKRecord] = [:]
+        var orphanedKeys: [(SyncableRecordKind, String)] = []
+
+        for change in changes {
+            guard case let .saveRecord(recordID) = change else { continue }
+            guard let (kind, key) = CloudKitRecordCodec.parseRecordName(recordID.recordName) else { continue }
+            if let record = await CloudKitRecordMapper.makeRecord(
+                recordID: recordID,
+                kind: kind,
+                key: key,
+                store: store,
+                snapshot: snapshot
+            ) {
+                recordsByID[recordID] = record
+            } else {
+                orphanedKeys.append((kind, key))
+            }
         }
-    }
 
-    private func makeRecord(
-        recordID: CKRecord.ID,
-        snapshot: UserStateSnapshot,
-        queueUpdatedAt: Int64
-    ) -> CKRecord? {
-        guard let (kind, key) = parseRecordName(recordID.recordName) else { return nil }
-
-        switch kind {
-        case .favorite:
-            guard let talkId = Int64(key),
-                  let entry = snapshot.favorites.first(where: { $0.talkId == talkId }) else {
-                return nil
-            }
-            let record = CKRecord(recordType: kind.rawValue, recordID: recordID)
-            record["talkId"] = entry.talkId as CKRecordValue
-            record["addedAt"] = entry.addedAt as CKRecordValue
-            return record
-
-        case .history:
-            guard let talkId = Int64(key),
-                  let entry = snapshot.history.first(where: { $0.talkId == talkId }) else {
-                return nil
-            }
-            let record = CKRecord(recordType: kind.rawValue, recordID: recordID)
-            record["talkId"] = entry.talkId as CKRecordValue
-            record["playedAt"] = entry.playedAt as CKRecordValue
-            return record
-
-        case .resume:
-            guard let talkId = Int64(key),
-                  let entry = snapshot.resumes[talkId] else {
-                return nil
-            }
-            let record = CKRecord(recordType: kind.rawValue, recordID: recordID)
-            record["talkId"] = entry.talkId as CKRecordValue
-            record["position"] = entry.position as CKRecordValue
-            record["duration"] = entry.duration as CKRecordValue
-            record["updatedAt"] = entry.updatedAt as CKRecordValue
-            return record
-
-        case .queue:
-            let record = CKRecord(recordType: kind.rawValue, recordID: recordID)
-            record["talkIds"] = snapshot.queue as CKRecordValue
-            record["updatedAt"] = queueUpdatedAt as CKRecordValue
-            return record
-
-        case .settings:
-            guard let data = try? JSONEncoder().encode(snapshot.settings),
-                  let json = String(data: data, encoding: .utf8) else {
-                return nil
-            }
-            let record = CKRecord(recordType: kind.rawValue, recordID: recordID)
-            record["payload"] = json as CKRecordValue
-            record["updatedAt"] = snapshot.settings.updatedAt as CKRecordValue
-            return record
+        if !orphanedKeys.isEmpty {
+            try? await store.clearPendingSyncChanges(orphanedKeys)
         }
-    }
 
-    private func applyRemoteRecord(_ record: CKRecord) async -> Bool {
-        guard let kind = SyncableRecordKind(rawValue: record.recordType) else { return false }
-        do {
-            switch kind {
-            case .favorite:
-                guard let talkId = record["talkId"] as? Int64,
-                      let addedAt = record["addedAt"] as? Int64 else { return false }
-                try await store.upsertFavorite(FavoriteEntry(talkId: talkId, addedAt: addedAt), recordPendingSync: false)
-                return true
-
-            case .history:
-                guard let talkId = record["talkId"] as? Int64,
-                      let playedAt = record["playedAt"] as? Int64 else { return false }
-                try await store.recordHistory(talkId: talkId, playedAt: playedAt, recordPendingSync: false)
-                return true
-
-            case .resume:
-                guard let talkId = record["talkId"] as? Int64,
-                      let position = record["position"] as? Double,
-                      let duration = record["duration"] as? Double,
-                      let updatedAt = record["updatedAt"] as? Int64 else { return false }
-                try await store.saveResume(
-                    ResumeEntry(talkId: talkId, position: position, duration: duration, updatedAt: updatedAt),
-                    recordPendingSync: false
-                )
-                return true
-
-            case .queue:
-                let talkIds = (record["talkIds"] as? [Int64]) ?? []
-                let updatedAt = (record["updatedAt"] as? Int64) ?? 0
-                try await store.mergeRemoteQueue(talkIds, updatedAt: updatedAt)
-                return true
-
-            case .settings:
-                guard let json = record["payload"] as? String,
-                      let data = json.data(using: .utf8),
-                      let decoded = try? JSONDecoder().decode(PlaybackSettings.self, from: data) else {
-                    return false
-                }
-                try await store.saveSettings(decoded, recordPendingSync: false)
-                return true
+        let validChanges = changes.filter { change in
+            if case let .saveRecord(recordID) = change {
+                return recordsByID[recordID] != nil
             }
-        } catch {
-            return false
+            return true
         }
-    }
+        guard !validChanges.isEmpty else { return nil }
 
-    private func applyRemoteDeletion(_ recordID: CKRecord.ID) async -> Bool {
-        guard let (kind, key) = parseRecordName(recordID.recordName) else { return false }
-        do {
-            switch kind {
-            case .favorite:
-                if let talkId = Int64(key) {
-                    try await store.deleteFavorite(talkId: talkId, recordPendingSync: false)
-                    return true
-                }
-            case .resume:
-                if let talkId = Int64(key) {
-                    try await store.clearResume(talkId: talkId, recordPendingSync: false)
-                    return true
-                }
-            case .history, .queue, .settings:
-                return false
-            }
-        } catch {
-            return false
+        let capturedRecords = recordsByID
+        return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: validChanges) { recordID in
+            capturedRecords[recordID]
         }
-        return false
-    }
-
-    private func parseRecordName(_ name: String) -> (SyncableRecordKind, String)? {
-        let parts = name.split(separator: ":", maxSplits: 1)
-        guard parts.count == 2,
-              let kind = SyncableRecordKind(rawValue: String(parts[0])) else {
-            return nil
-        }
-        return (kind, String(parts[1]))
     }
 }
