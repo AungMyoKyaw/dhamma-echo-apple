@@ -51,6 +51,8 @@ struct PDFReaderSheetView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var document: PDFDocument?
+    @State private var currentPageIndex = 0
+    @State private var showBookmarks = false
     @State private var isLoading = true
     @State private var loadError: String?
 
@@ -60,7 +62,14 @@ struct PDFReaderSheetView: View {
         NavigationStack {
             Group {
                 if let document {
-                    PDFKitDocumentView(document: document)
+                    PDFKitDocumentView(
+                        document: document,
+                        initialPageIndex: model.userState.resumes[talk.id]?.pageIndex ?? 0,
+                        currentPageIndex: $currentPageIndex,
+                        onPageChanged: { index in
+                            model.savePDFPage(talkId: talk.id, pageIndex: index)
+                        }
+                    )
                 } else if isLoading {
                     ProgressView("Loading manuscript PDF…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -88,12 +97,46 @@ struct PDFReaderSheetView: View {
                     Button("Done") { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    if model.userState.downloads[talk.id] == nil {
-                        Button("Download", systemImage: "arrow.down.circle") {
-                            model.downloadManager.startDownload(for: talk)
+                    HStack(spacing: 12) {
+                        Button("Bookmarks", systemImage: "bookmark") {
+                            showBookmarks = true
+                        }
+                        if model.userState.downloads[talk.id] == nil {
+                            Button("Download", systemImage: "arrow.down.circle") {
+                                model.downloadManager.startDownload(for: talk)
+                            }
                         }
                     }
                 }
+            }
+            .sheet(isPresented: $showBookmarks) {
+                NavigationStack {
+                    ScrollView {
+                        StudyBookmarksSection(
+                            talkId: talk.id,
+                            currentPosition: 0,
+                            currentPageIndex: currentPageIndex,
+                            model: model
+                        ) { bookmark in
+                            if let page = bookmark.pageIndex {
+                                currentPageIndex = page
+                                model.savePDFPage(talkId: talk.id, pageIndex: page)
+                            }
+                            showBookmarks = false
+                        }
+                        .padding(20)
+                    }
+                    .background(palette.paper)
+                    .navigationTitle("Bookmarks")
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showBookmarks = false }
+                        }
+                    }
+                }
+                #if os(macOS)
+                .frame(minWidth: 420, minHeight: 340)
+                #endif
             }
         }
         #if os(macOS)
@@ -146,44 +189,6 @@ struct PDFReaderSheetView: View {
         isLoading = false
     }
 }
-
-#if os(macOS)
-private struct PDFKitDocumentView: NSViewRepresentable {
-    let document: PDFDocument
-
-    func makeNSView(context: Context) -> PDFView {
-        let view = PDFView()
-        view.autoScales = true
-        view.displayMode = .singlePageContinuous
-        view.document = document
-        return view
-    }
-
-    func updateNSView(_ nsView: PDFView, context: Context) {
-        if nsView.document !== document {
-            nsView.document = document
-        }
-    }
-}
-#elseif os(iOS)
-private struct PDFKitDocumentView: UIViewRepresentable {
-    let document: PDFDocument
-
-    func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
-        view.autoScales = true
-        view.displayMode = .singlePageContinuous
-        view.document = document
-        return view
-    }
-
-    func updateUIView(_ uiView: PDFView, context: Context) {
-        if uiView.document !== document {
-            uiView.document = document
-        }
-    }
-}
-#endif
 
 // MARK: - Queue Sheet & Quick Jump Modal
 

@@ -452,7 +452,12 @@ public enum AppStoragePaths {
         if let groupURL = FileManager.default.containerURL(
             forSecurityApplicationGroupIdentifier: AppIdentifiers.appGroupIdentifier
         ) {
-            return groupURL
+            do {
+                try FileManager.default.createDirectory(at: groupURL, withIntermediateDirectories: true)
+                return groupURL
+            } catch {
+                // Fall back to Application Support when running unsigned/CLI hosts denied Group Container access.
+            }
         }
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory

@@ -23,12 +23,14 @@ public final class WatchConnectivityManager: NSObject {
     public private(set) var localWatchTracks: [WatchTrackMetadata] = []
     public private(set) var lastStatusMessage: String?
 
+    private let storageRootURL: URL?
     private var localResumes: [Int64: ResumeEntry] = [:]
     private var onRemoteResumeReceived: (@MainActor (ResumeEntry) async -> Void)?
     private var onRemoteCommandReceived: (@MainActor (WatchRemoteCommand, Int64?) async -> Void)?
     private var onTransferStatusChanged: (@MainActor (String) -> Void)?
 
-    public override init() {
+    public init(storageDirectory: URL? = nil) {
+        self.storageRootURL = storageDirectory
         super.init()
         loadPersistedWatchState()
         activateSessionIfSupported()
@@ -200,10 +202,24 @@ public final class WatchConnectivityManager: NSObject {
         }
     }
 
+    private func effectiveStorageRoot() -> URL {
+        let root = storageRootURL ?? AppStoragePaths.sharedContainerDirectory()
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
+    }
+
     private func watchAudioDirectory() -> URL {
-        let dir = AppStoragePaths.sharedContainerDirectory().appendingPathComponent("WatchAudio", isDirectory: true)
+        let dir = effectiveStorageRoot().appendingPathComponent("WatchAudio", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
+    }
+
+    private func watchSnapshotFileURL() -> URL {
+        effectiveStorageRoot().appendingPathComponent(AppIdentifiers.watchLibrarySnapshotFileName)
+    }
+
+    private func widgetSnapshotFileURL() -> URL {
+        effectiveStorageRoot().appendingPathComponent(AppIdentifiers.widgetSnapshotFileName)
     }
 
     private func watchManifestURL() -> URL {
@@ -219,7 +235,7 @@ public final class WatchConnectivityManager: NSObject {
            let decoded = try? JSONDecoder().decode([Int64: ResumeEntry].self, from: data) {
             localResumes = decoded
         }
-        if let data = try? Data(contentsOf: AppStoragePaths.watchSnapshotURL()),
+        if let data = try? Data(contentsOf: watchSnapshotFileURL()),
            let decoded = try? JSONDecoder().decode(WatchLibrarySnapshot.self, from: data) {
             syncedSnapshot = applyResumes(to: decoded)
         }
@@ -237,7 +253,7 @@ public final class WatchConnectivityManager: NSObject {
 
     private func persistSnapshot(_ snapshot: WatchLibrarySnapshot) {
         if let data = try? JSONEncoder().encode(snapshot) {
-            try? data.write(to: AppStoragePaths.watchSnapshotURL(), options: .atomic)
+            try? data.write(to: watchSnapshotFileURL(), options: .atomic)
         }
     }
 
@@ -296,7 +312,7 @@ public final class WatchConnectivityManager: NSObject {
             updatedAt: Date()
         )
         if let data = try? JSONEncoder().encode(widgetSnap) {
-            try? data.write(to: AppStoragePaths.widgetSnapshotURL(), options: .atomic)
+            try? data.write(to: widgetSnapshotFileURL(), options: .atomic)
             #if canImport(WidgetKit)
             WidgetCenter.shared.reloadAllTimelines()
             #endif

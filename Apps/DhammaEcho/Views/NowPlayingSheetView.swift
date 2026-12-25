@@ -29,6 +29,15 @@ struct NowPlayingSheetView: View {
                         secondaryControlsBar(palette: palette)
                         talkActionBar(talk: talk, palette: palette)
 
+                        StudyBookmarksSection(
+                            talkId: talk.id,
+                            currentPosition: playback.currentTime,
+                            currentPageIndex: nil,
+                            model: model
+                        ) { bookmark in
+                            playback.seek(to: bookmark.position)
+                        }
+
                         if !model.queueTalks.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
                                 BaganSectionHeading(

@@ -58,6 +58,14 @@ targets:
         embed: true
         destinationFilters:
           - iOS
+      - target: DhammaEchoWidgets
+        embed: true
+        destinationFilters:
+          - iOS
+      - target: DhammaEchoMacWidgets
+        embed: true
+        destinationFilters:
+          - macOS
     info:
       path: Apps/DhammaEcho/Info.plist
       properties:
@@ -171,6 +179,77 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Apps/DhammaEchoWatchWidgets/DhammaEchoWatchWidgets.entitlements
         SKIP_INSTALL: YES
 
+  DhammaEchoWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Apps/DhammaEchoWidgets
+        excludes:
+          - "**/*.entitlements"
+          - "**/*.plist"
+    dependencies:
+      - package: DhammaCore
+    info:
+      path: Apps/DhammaEchoWidgets/Info-iOS.plist
+      properties:
+        CFBundleDisplayName: Dhamma Echo Widgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aungmyokyaw.dhammaecho.widgets
+        PRODUCT_NAME: DhammaEchoWidgets
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Apps/DhammaEchoWidgets/Info-iOS.plist
+        CODE_SIGN_ENTITLEMENTS: Apps/DhammaEchoWidgets/DhammaEchoWidgets-iOS.entitlements
+        SKIP_INSTALL: YES
+
+  DhammaEchoMacWidgets:
+    type: app-extension
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Apps/DhammaEchoWidgets
+        excludes:
+          - "**/*.entitlements"
+          - "**/*.plist"
+    dependencies:
+      - package: DhammaCore
+    info:
+      path: Apps/DhammaEchoWidgets/Info-macOS.plist
+      properties:
+        CFBundleDisplayName: Dhamma Echo Widgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aungmyokyaw.dhammaecho.widgets
+        PRODUCT_NAME: DhammaEchoMacWidgets
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Apps/DhammaEchoWidgets/Info-macOS.plist
+        CODE_SIGN_ENTITLEMENTS: Apps/DhammaEchoWidgets/DhammaEchoWidgets-macOS.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+
+  DhammaEchoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Apps/DhammaEchoUITests
+    dependencies:
+      - target: DhammaEcho
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aungmyokyaw.dhammaecho.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: DhammaEcho
+
 schemes:
   DhammaEcho:
     build:
@@ -178,6 +257,9 @@ schemes:
         DhammaEcho: all
     run:
       config: Debug
+    test:
+      targets:
+        - DhammaEchoUITests
     archive:
       config: Release
 

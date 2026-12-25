@@ -34,3 +34,4 @@ Native Swift 6 / SwiftUI universal application for **macOS 26+**, **iOS / iPadOS
 - Always commit regenerated `DhammaEcho.xcodeproj` and shared schemes under `DhammaEcho.xcodeproj/xcshareddata/xcschemes/`.
 - Keep `Resources/dhamma.db` in plain Git (not Git LFS) so Xcode Cloud archives cleanly without LFS auth issues.
 - Never write to `Resources/dhamma.db` or relax the HTTPS host allowlist.
+- CarPlay audio (`CarPlaySceneDelegate.swift`) is opt-in: switch iOS `CODE_SIGN_ENTITLEMENTS` in `project.yml` to `Apps/DhammaEcho/DhammaEcho-iOS-CarPlay.entitlements` only after Apple approves `com.apple.developer.carplay-audio` for the App ID.

@@ -1,4 +1,4 @@
-.PHONY: generate test lint build-macos build-ios build-watch verify
+.PHONY: generate test lint build-macos build-ios build-watch package-dmg install-local verify
 
 generate:
 	xcodegen generate
@@ -17,5 +17,13 @@ build-ios:
 
 build-watch:
 	xcodebuild -project DhammaEcho.xcodeproj -scheme DhammaEchoWatch -destination 'generic/platform=watchOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build
+
+package-dmg:
+	./scripts/package-macos-dmg.sh
+
+install-local:
+	xcodebuild -project DhammaEcho.xcodeproj -scheme DhammaEcho -destination 'platform=macOS' -configuration Release -derivedDataPath build/local-release build
+	rm -rf "/Applications/Dhamma Echo.app"
+	cp -R "build/local-release/Build/Products/Release/Dhamma Echo.app" "/Applications/Dhamma Echo.app"
 
 verify: test lint build-macos build-ios build-watch

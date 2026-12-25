@@ -1,0 +1,19 @@
+cask "dhamma-echo" do
+  version "1.0.0"
+  sha256 "REPLACE_WITH_NOTARIZED_DMG_SHA256"
+
+  url "https://github.com/AungMyoKyaw/dhamma-echo-apple/releases/download/v#{version}/Dhamma.Echo_#{version}_universal.dmg"
+  name "Dhamma Echo"
+  desc "Native Swift 6 listening room for Myanmar Dhamma audio, video, and PDF teachings"
+  homepage "https://github.com/AungMyoKyaw/dhamma-echo-apple"
+
+  depends_on macos: ">= :tahoe"
+
+  app "Dhamma Echo.app"
+
+  zap trash: [
+    "~/Library/Containers/com.aungmyokyaw.dhammaecho",
+    "~/Library/Group Containers/ZSQUH7GKC5.group.com.aungmyokyaw.dhammaecho",
+    "~/Library/Preferences/com.aungmyokyaw.dhammaecho.plist",
+  ]
+end
