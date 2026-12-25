@@ -34,10 +34,12 @@ public enum DownloadError: Error, LocalizedError, Sendable {
 @Observable
 public final class DownloadManager {
     public static let backgroundSessionIdentifier = "com.aungmyokyaw.dhammaecho.downloads"
+    public let maxConcurrentDownloads: Int
 
     public private(set) var activeProgress: [Int64: Double] = [:]
     public private(set) var lastErrors: [Int64: String] = [:]
     public private(set) var activeBatchTotal: Int = 0
+    public private(set) var queuedTalkIDs: Set<Int64> = []
     public var backgroundCompletionHandler: (() -> Void)?
 
     private let store: UserStateStore
@@ -45,6 +47,7 @@ public final class DownloadManager {
     private let delegate = DownloadSessionDelegate()
     private let session: URLSession
     private var activeTasks: [Int64: URLSessionDownloadTask] = [:]
+    private var pendingSpecs: [DownloadTaskSpec] = []
     private var onDownloadsChanged: (@MainActor () async -> Void)?
 
     /// Initializes the downloader. Pass a custom `URLSessionConfiguration` (e.g. with a mock `URLProtocol`)
@@ -54,10 +57,12 @@ public final class DownloadManager {
         downloadsDirectory: URL = AppStoragePaths.downloadsDirectory(),
         configuration: URLSessionConfiguration? = nil,
         useBackgroundSession: Bool = true,
+        maxConcurrentDownloads: Int = 3,
         onDownloadsChanged: (@MainActor () async -> Void)? = nil
     ) {
         self.store = store
         self.downloadsDir = downloadsDirectory
+        self.maxConcurrentDownloads = max(1, maxConcurrentDownloads)
         self.onDownloadsChanged = onDownloadsChanged
         try? FileManager.default.createDirectory(at: downloadsDirectory, withIntermediateDirectories: true)
 
@@ -96,15 +101,15 @@ public final class DownloadManager {
     }
 
     public func isDownloading(_ talkId: Int64) -> Bool {
-        activeProgress[talkId] != nil
+        activeProgress[talkId] != nil || queuedTalkIDs.contains(talkId)
     }
 
     public func isDownloadingAny(in talks: [Talk]) -> Bool {
-        talks.contains { activeProgress[$0.id] != nil }
+        talks.contains { activeProgress[$0.id] != nil || queuedTalkIDs.contains($0.id) }
     }
 
     public func startDownload(for talk: Talk) {
-        guard activeTasks[talk.id] == nil else { return }
+        guard activeTasks[talk.id] == nil && !queuedTalkIDs.contains(talk.id) else { return }
         guard talk.isDownloadable else {
             lastErrors[talk.id] = DownloadError.notDownloadable.localizedDescription
             return
@@ -143,16 +148,16 @@ public final class DownloadManager {
             if existingDownloads[talk.id] != nil && localFileURL(forTalkId: talk.id, downloads: existingDownloads) != nil {
                 continue
             }
-            if activeTasks[talk.id] != nil {
+            if activeTasks[talk.id] != nil || queuedTalkIDs.contains(talk.id) {
                 continue
             }
             startDownload(for: talk)
-            if activeTasks[talk.id] != nil {
+            if activeTasks[talk.id] != nil || queuedTalkIDs.contains(talk.id) {
                 started += 1
             }
         }
         if started > 0 {
-            activeBatchTotal = activeTasks.count
+            activeBatchTotal = activeTasks.count + pendingSpecs.count
         }
         return started
     }
@@ -162,8 +167,11 @@ public final class DownloadManager {
             delegate.unregister(taskIdentifier: task.taskIdentifier)
             task.cancel()
         }
+        pendingSpecs.removeAll { $0.talkId == talkId }
+        queuedTalkIDs.remove(talkId)
         activeProgress[talkId] = nil
-        if activeTasks.isEmpty {
+        drainPendingQueue()
+        if activeTasks.isEmpty && pendingSpecs.isEmpty {
             activeBatchTotal = 0
         }
     }
@@ -171,6 +179,8 @@ public final class DownloadManager {
     public func cancelAllDownloads() {
         let tasks = activeTasks
         activeTasks.removeAll()
+        pendingSpecs.removeAll()
+        queuedTalkIDs.removeAll()
         for (_, task) in tasks {
             delegate.unregister(taskIdentifier: task.taskIdentifier)
             task.cancel()
@@ -187,6 +197,47 @@ public final class DownloadManager {
         }
         try? await store.deleteDownload(talkId: talkId)
         await onDownloadsChanged?()
+    }
+
+    public func removeAllDownloads(records: [Int64: DownloadRecord]) async {
+        cancelAllDownloads()
+        let fm = FileManager.default
+        for record in records.values {
+            try? fm.removeItem(at: downloadsDir.appendingPathComponent(record.fileName))
+            try? await store.deleteDownload(talkId: record.talkId)
+        }
+        if let items = try? fm.contentsOfDirectory(at: downloadsDir, includingPropertiesForKeys: nil) {
+            for item in items where item.pathExtension == "part" {
+                try? fm.removeItem(at: item)
+            }
+        }
+        await onDownloadsChanged?()
+    }
+
+    /// Removes orphaned SQLite download records whose files disappeared and sweeps stale `.part` files.
+    @discardableResult
+    public func reconcileStorage() async -> Int {
+        let fm = FileManager.default
+        let snapshot = (try? await store.snapshot()) ?? .empty
+        var removedCount = 0
+
+        for record in snapshot.downloads.values where localFileURL(for: record) == nil {
+            try? await store.deleteDownload(talkId: record.talkId)
+            removedCount += 1
+        }
+
+        if activeTasks.isEmpty,
+           let items = try? fm.contentsOfDirectory(at: downloadsDir, includingPropertiesForKeys: nil) {
+            for item in items where item.pathExtension == "part" {
+                try? fm.removeItem(at: item)
+                removedCount += 1
+            }
+        }
+
+        if removedCount > 0 {
+            await onDownloadsChanged?()
+        }
+        return removedCount
     }
 
     public func totalDownloadedBytes(records: [Int64: DownloadRecord]) -> Int64 {
@@ -206,20 +257,39 @@ public final class DownloadManager {
         handler?()
     }
 
-    private func enqueueDownload(spec: DownloadTaskSpec) {
+    private func enqueueDownload(spec: DownloadTaskSpec, bypassQueue: Bool = false) {
         guard spec.candidateIndex < spec.candidates.count else {
             activeTasks[spec.talkId] = nil
             activeProgress[spec.talkId] = nil
+            queuedTalkIDs.remove(spec.talkId)
             lastErrors[spec.talkId] = DownloadError.unapprovedURL.localizedDescription
-            if activeTasks.isEmpty { activeBatchTotal = 0 }
+            drainPendingQueue()
+            if activeTasks.isEmpty && pendingSpecs.isEmpty { activeBatchTotal = 0 }
             return
         }
 
+        if !bypassQueue && activeTasks.count >= maxConcurrentDownloads {
+            if !queuedTalkIDs.contains(spec.talkId) {
+                queuedTalkIDs.insert(spec.talkId)
+                pendingSpecs.append(spec)
+            }
+            return
+        }
+
+        queuedTalkIDs.remove(spec.talkId)
         let remoteURL = spec.candidates[spec.candidateIndex]
         let task = session.downloadTask(with: remoteURL)
         delegate.register(spec, for: task.taskIdentifier)
         activeTasks[spec.talkId] = task
         task.resume()
+    }
+
+    private func drainPendingQueue() {
+        while activeTasks.count < maxConcurrentDownloads, !pendingSpecs.isEmpty {
+            let next = pendingSpecs.removeFirst()
+            queuedTalkIDs.remove(next.talkId)
+            enqueueDownload(spec: next, bypassQueue: true)
+        }
     }
 
     private func wireDelegateCallbacks() {
@@ -256,14 +326,16 @@ public final class DownloadManager {
             )
             try? await store.saveDownload(record)
             activeProgress[result.talkId] = nil
-            if activeTasks.isEmpty { activeBatchTotal = 0 }
+            drainPendingQueue()
+            if activeTasks.isEmpty && pendingSpecs.isEmpty { activeBatchTotal = 0 }
             await onDownloadsChanged?()
 
         case .failure(.cancelled):
             activeTasks[result.talkId] = nil
             activeProgress[result.talkId] = nil
             try? FileManager.default.removeItem(at: result.spec.partURL)
-            if activeTasks.isEmpty { activeBatchTotal = 0 }
+            drainPendingQueue()
+            if activeTasks.isEmpty && pendingSpecs.isEmpty { activeBatchTotal = 0 }
 
         case let .failure(error):
             try? FileManager.default.removeItem(at: result.spec.partURL)
@@ -277,12 +349,13 @@ public final class DownloadManager {
                     candidates: result.spec.candidates,
                     candidateIndex: nextIndex
                 )
-                enqueueDownload(spec: nextSpec)
+                enqueueDownload(spec: nextSpec, bypassQueue: true)
             } else {
                 activeTasks[result.talkId] = nil
                 activeProgress[result.talkId] = nil
                 lastErrors[result.talkId] = error.localizedDescription
-                if activeTasks.isEmpty { activeBatchTotal = 0 }
+                drainPendingQueue()
+                if activeTasks.isEmpty && pendingSpecs.isEmpty { activeBatchTotal = 0 }
             }
         }
     }

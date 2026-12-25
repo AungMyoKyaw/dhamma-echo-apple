@@ -25,6 +25,8 @@ public final class WatchConnectivityManager: NSObject {
 
     private let storageRootURL: URL?
     private var localResumes: [Int64: ResumeEntry] = [:]
+    private var lastWidgetReloadDate: Date = .distantPast
+    private var lastPhoneResumeTransferDate: Date = .distantPast
     private var onRemoteResumeReceived: (@MainActor (ResumeEntry) async -> Void)?
     private var onRemoteCommandReceived: (@MainActor (WatchRemoteCommand, Int64?) async -> Void)?
     private var onTransferStatusChanged: (@MainActor (String) -> Void)?
@@ -117,7 +119,7 @@ public final class WatchConnectivityManager: NSObject {
 
     // MARK: - Watch -> iPhone Operations & Offline Resume
 
-    public func recordLocalResume(_ entry: ResumeEntry) {
+    public func recordLocalResume(_ entry: ResumeEntry, forceWidgetReload: Bool = false) {
         if let existing = localResumes[entry.talkId],
            existing.updatedAt > entry.updatedAt || (existing.updatedAt == entry.updatedAt && existing.position >= entry.position) {
             return
@@ -126,18 +128,28 @@ public final class WatchConnectivityManager: NSObject {
         persistLocalResumes()
         localWatchTracks = localWatchTracks.map { applyResume(entry, to: $0) }
         syncedSnapshot = applyResumes(to: syncedSnapshot)
-        persistLocalWatchManifest()
-        persistSnapshot(syncedSnapshot)
-        writeWidgetSnapshot(from: syncedSnapshot)
+        let now = Date()
+        if forceWidgetReload || now.timeIntervalSince(lastWidgetReloadDate) >= 60 {
+            lastWidgetReloadDate = now
+            persistLocalWatchManifest()
+            persistSnapshot(syncedSnapshot)
+            writeWidgetSnapshot(from: syncedSnapshot)
+        }
     }
 
-    public func sendResumeToPhone(_ entry: ResumeEntry) {
-        recordLocalResume(entry)
+    public func sendResumeToPhone(_ entry: ResumeEntry, forceSync: Bool = true) {
+        recordLocalResume(entry, forceWidgetReload: forceSync)
         #if os(watchOS) && canImport(WatchConnectivity)
+        let now = Date()
+        guard forceSync || now.timeIntervalSince(lastPhoneResumeTransferDate) >= 60 else { return }
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
         guard session.activationState == .activated else { return }
         guard let data = try? JSONEncoder().encode(entry) else { return }
+        for transfer in session.outstandingUserInfoTransfers where transfer.userInfo["resumeUpdate"] != nil {
+            transfer.cancel()
+        }
+        lastPhoneResumeTransferDate = now
         session.transferUserInfo(["resumeUpdate": data])
         #endif
     }
@@ -296,7 +308,9 @@ public final class WatchConnectivityManager: NSObject {
             recent: snapshot.recent.map(merge),
             favorites: snapshot.favorites.map(merge),
             queue: snapshot.queue.map(merge),
-            isPhonePlaying: snapshot.isPhonePlaying
+            isPhonePlaying: snapshot.isPhonePlaying,
+            playbackRate: snapshot.playbackRate,
+            repeatMode: snapshot.repeatMode
         )
     }
 

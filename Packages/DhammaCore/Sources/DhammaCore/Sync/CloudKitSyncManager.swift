@@ -13,16 +13,22 @@ public enum CloudSyncStatus: Equatable, Sendable {
     case accountUnavailable
     case error(String)
 
-    public var label: String {
+    public func label(for locale: Locale) -> String {
         switch self {
-        case .disabled: String(localized: "Off (Local Only)")
-        case .idle: String(localized: "Ready")
-        case .syncing: String(localized: "Syncing with iCloud…")
+        case .disabled: DhammaLocalization.text("Off (Local Only)", my: "ပိတ်ထားသည် (စက်ထဲတွင်သာ)", locale: locale)
+        case .idle: DhammaLocalization.text("Ready", my: "အသင့်ဖြစ်ပြီ", locale: locale)
+        case .syncing: DhammaLocalization.text("Syncing with iCloud…", my: "iCloud နှင့် ချိတ်ဆက်နေသည်…", locale: locale)
         case let .synced(date):
-            String(localized: "Synced \(date.formatted(date: .omitted, time: .shortened))")
-        case .accountUnavailable: String(localized: "iCloud Unavailable (Local Only)")
-        case let .error(message): String(localized: "Sync paused: \(message)")
+            DhammaLocalization.formatSyncedTime(date, locale: locale)
+        case .accountUnavailable:
+            DhammaLocalization.text("iCloud Unavailable (Local Only)", my: "iCloud မရနိုင်ပါ (စက်ထဲတွင်သာ)", locale: locale)
+        case let .error(message):
+            DhammaLocalization.formatSyncError(message, locale: locale)
         }
+    }
+
+    public var label: String {
+        label(for: .autoupdatingCurrent)
     }
 }
 
@@ -127,6 +133,17 @@ public final class CloudKitSyncManager {
                 },
                 onRemoteMerge: { [weak self] in
                     await self?.onRemoteStateChanged?()
+                },
+                onAccountRebootstrap: { [weak self] resetState in
+                    guard let self else { return }
+                    if resetState {
+                        try? await self.store.clearAllRecordSystemFields()
+                        try? await self.store.clearSyncEngineStateData()
+                        try? await self.store.enqueueAllLocalRecordsForSync()
+                    }
+                    self.syncEngine = nil
+                    self.delegateBox = nil
+                    await self.configure(enabled: true)
                 }
             )
             let config = CKSyncEngine.Configuration(
@@ -186,17 +203,20 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
     private let zoneID: CKRecordZone.ID
     private let onStatusChange: @MainActor @Sendable (CloudSyncStatus) -> Void
     private let onRemoteMerge: @MainActor @Sendable () async -> Void
+    private let onAccountRebootstrap: @MainActor @Sendable (Bool) async -> Void
 
     init(
         store: UserStateStore,
         zoneID: CKRecordZone.ID,
         onStatusChange: @escaping @MainActor @Sendable (CloudSyncStatus) -> Void,
-        onRemoteMerge: @escaping @MainActor @Sendable () async -> Void
+        onRemoteMerge: @escaping @MainActor @Sendable () async -> Void,
+        onAccountRebootstrap: @escaping @MainActor @Sendable (Bool) async -> Void
     ) {
         self.store = store
         self.zoneID = zoneID
         self.onStatusChange = onStatusChange
         self.onRemoteMerge = onRemoteMerge
+        self.onAccountRebootstrap = onAccountRebootstrap
     }
 
     func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
@@ -210,14 +230,21 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
             switch change.changeType {
             case .signIn:
                 await MainActor.run { onStatusChange(.idle) }
-            case .signOut, .switchAccounts:
+                await onAccountRebootstrap(false)
+            case .signOut:
                 await MainActor.run { onStatusChange(.accountUnavailable) }
+            case .switchAccounts:
+                await MainActor.run { onStatusChange(.idle) }
+                await onAccountRebootstrap(true)
             @unknown default:
                 break
             }
 
         case let .fetchedDatabaseChanges(changes):
             await handleFetchedDatabaseChanges(changes, syncEngine: syncEngine)
+
+        case let .sentDatabaseChanges(sent):
+            await handleSentDatabaseChanges(sent, syncEngine: syncEngine)
 
         case let .fetchedRecordZoneChanges(changes):
             await handleFetchedZoneChanges(changes)
@@ -231,8 +258,7 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
         case .didFetchChanges, .didSendChanges:
             await MainActor.run { onStatusChange(.synced(Date())) }
 
-        case .sentDatabaseChanges,
-             .willFetchRecordZoneChanges,
+        case .willFetchRecordZoneChanges,
              .didFetchRecordZoneChanges:
             break
 
@@ -248,6 +274,24 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
         let zoneDeleted = changes.deletions.contains { $0.zoneID == zoneID }
         guard zoneDeleted else { return }
         await resetAndRecreateZone(syncEngine: syncEngine, reenqueueAll: true)
+    }
+
+    private func handleSentDatabaseChanges(
+        _ sent: CKSyncEngine.Event.SentDatabaseChanges,
+        syncEngine: CKSyncEngine
+    ) async {
+        for failed in sent.failedZoneSaves where failed.zone.zoneID == zoneID {
+            switch failed.error.code {
+            case .zoneBusy, .requestRateLimited, .serviceUnavailable:
+                let msg = failed.error.localizedDescription
+                await MainActor.run { onStatusChange(.error("Retrying shortly: \(msg)")) }
+            case .notAuthenticated:
+                await MainActor.run { onStatusChange(.accountUnavailable) }
+            default:
+                let msg = failed.error.localizedDescription
+                await MainActor.run { onStatusChange(.error(msg)) }
+            }
+        }
     }
 
     private func resetAndRecreateZone(syncEngine: CKSyncEngine, reenqueueAll: Bool) async {
@@ -350,9 +394,38 @@ private final class SyncDelegateBridge: NSObject, CKSyncEngineDelegate, Sendable
             case .userDeletedZone:
                 userDeletedZone = true
 
+            case .zoneBusy, .requestRateLimited, .serviceUnavailable:
+                let message = failed.error.localizedDescription
+                await MainActor.run { onStatusChange(.error("Backing off: \(message)")) }
+
             default:
                 break
             }
+        }
+
+        var clearedDeletes: [(SyncableRecordKind, String)] = []
+        for failedDelete in sent.failedRecordDeletes {
+            let recordID = failedDelete.key
+            let error = failedDelete.value
+            switch error.code {
+            case .unknownItem:
+                if let parsed = CloudKitRecordCodec.parseRecordName(recordID.recordName) {
+                    try? await store.deleteRecordSystemFields(kind: parsed.0, key: parsed.1)
+                    clearedDeletes.append(parsed)
+                }
+            case .zoneNotFound:
+                needsZoneRecreate = true
+            case .userDeletedZone:
+                userDeletedZone = true
+            case .zoneBusy, .requestRateLimited, .serviceUnavailable:
+                let message = error.localizedDescription
+                await MainActor.run { onStatusChange(.error("Backing off: \(message)")) }
+            default:
+                break
+            }
+        }
+        if !clearedDeletes.isEmpty {
+            try? await store.clearPendingSyncChanges(clearedDeletes)
         }
 
         if !serverWonCleared.isEmpty {

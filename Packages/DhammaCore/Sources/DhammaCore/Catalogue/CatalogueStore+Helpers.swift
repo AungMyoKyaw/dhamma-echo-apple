@@ -17,6 +17,10 @@ extension CatalogueStore {
          OR LOWER(m.url) LIKE 'https://www.abhidhammafoundation.org/%')
         """
 
+    static let playableMediaPredicate = """
+        (LOWER(COALESCE(m.format, '')) IN ('mp3', 'mp4', 'pdf') AND \(allowedURLPredicate))
+        """
+
     static func detectFTS5(in queue: DatabaseQueue) -> Bool {
         (try? queue.read { db in
             try Bool.fetchOne(

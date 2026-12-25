@@ -6,6 +6,8 @@ public enum SyncableRecordKind: String, Codable, Sendable {
     case history = "History"
     case resume = "Resume"
     case bookmark = "Bookmark"
+    case completed = "Completed"
+    case meditation = "Meditation"
     case queue = "Queue"
     case settings = "Settings"
 }
@@ -125,6 +127,22 @@ public final class UserStateStore: Sendable {
                 try db.execute(sql: "ALTER TABLE resume ADD COLUMN page_index INTEGER NOT NULL DEFAULT 0")
             }
         }
+        migrator.registerMigration("v3_completed_talks_and_meditation") { db in
+            try db.execute(sql: """
+            CREATE TABLE IF NOT EXISTS completed_talks (
+                talk_id INTEGER PRIMARY KEY,
+                completed_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS meditation_sessions (
+                id TEXT PRIMARY KEY,
+                duration_seconds INTEGER NOT NULL,
+                bell_interval_seconds INTEGER NOT NULL DEFAULT 0,
+                talk_id INTEGER,
+                completed_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_meditation_completed ON meditation_sessions(completed_at DESC);
+            """)
+        }
         try migrator.migrate(writer)
     }
 
@@ -162,16 +180,18 @@ public final class UserStateStore: Sendable {
             let bookmarks = try Row.fetchAll(
                 db,
                 sql: "SELECT id, talk_id, position, page_index, note, created_at FROM bookmarks ORDER BY created_at DESC"
-            ).map { row in
-                StudyBookmark(
-                    id: row["id"],
-                    talkId: row["talk_id"],
-                    position: row["position"],
-                    pageIndex: row["page_index"],
-                    note: row["note"] ?? "",
-                    createdAt: row["created_at"]
-                )
-            }
+            ).map(Self.mapBookmark)
+
+            let completedIDs = Set(try Int64.fetchAll(db, sql: "SELECT talk_id FROM completed_talks"))
+            let meditations = try Row.fetchAll(
+                db,
+                sql: """
+                SELECT id, duration_seconds, bell_interval_seconds, talk_id, completed_at
+                FROM meditation_sessions
+                ORDER BY completed_at DESC
+                LIMIT 200
+                """
+            ).map(Self.mapMeditationSession)
 
             let queue: [Int64] = try Int64.fetchAll(
                 db,
@@ -203,7 +223,9 @@ public final class UserStateStore: Sendable {
                 queue: queue,
                 downloads: downloads,
                 settings: settings,
-                currentTalkId: currentTalkId
+                currentTalkId: currentTalkId,
+                completedTalkIDs: completedIDs,
+                meditationSessions: meditations
             )
         }
     }
@@ -283,6 +305,16 @@ public final class UserStateStore: Sendable {
             )
             if recordPendingSync {
                 try Self.markPending(db, kind: .history, key: "\(talkId)", isDeletion: false, at: timestamp)
+            }
+        }
+    }
+
+    public func deleteHistory(talkId: Int64, recordPendingSync: Bool = false) async throws {
+        let now = Self.unixNow()
+        try await dbWriter.write { db in
+            try db.execute(sql: "DELETE FROM history WHERE talk_id = ?", arguments: [talkId])
+            if recordPendingSync {
+                try Self.markPending(db, kind: .history, key: "\(talkId)", isDeletion: true, at: now)
             }
         }
     }
@@ -467,6 +499,12 @@ public final class UserStateStore: Sendable {
         }
     }
 
+    public func clearSyncEngineStateData() async throws {
+        try await dbWriter.write { db in
+            try db.execute(sql: "DELETE FROM kv_store WHERE key = 'ck_sync_engine_state'")
+        }
+    }
+
     public func queueUpdatedAt() async throws -> Int64 {
         try await dbWriter.read { db in
             Self.readKV(db, key: "queue_updated_at").flatMap(Int64.init) ?? 0
@@ -518,5 +556,26 @@ public final class UserStateStore: Sendable {
 
     static func readCurrentTalkId(_ db: Database) -> Int64? {
         readKV(db, key: "current_talk_id").flatMap(Int64.init)
+    }
+
+    static func mapBookmark(_ row: Row) -> StudyBookmark {
+        StudyBookmark(
+            id: row["id"],
+            talkId: row["talk_id"],
+            position: row["position"],
+            pageIndex: row["page_index"],
+            note: row["note"] ?? "",
+            createdAt: row["created_at"]
+        )
+    }
+
+    static func mapMeditationSession(_ row: Row) -> MeditationSession {
+        MeditationSession(
+            id: row["id"],
+            durationSeconds: row["duration_seconds"],
+            bellIntervalSeconds: row["bell_interval_seconds"] ?? 0,
+            talkId: row["talk_id"],
+            completedAt: row["completed_at"]
+        )
     }
 }

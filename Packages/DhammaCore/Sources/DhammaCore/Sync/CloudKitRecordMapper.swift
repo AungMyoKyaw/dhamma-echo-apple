@@ -74,6 +74,36 @@ enum CloudKitRecordMapper {
             record["createdAt"] = bookmark.createdAt as CKRecordValue
             return record
 
+        case .completed:
+            guard let talkId = Int64(key),
+                  let entry = try? await store.completedEntry(talkId: talkId) else {
+                return nil
+            }
+            let record = CloudKitRecordCodec.hydrateRecord(
+                recordType: kind.rawValue,
+                recordID: recordID,
+                systemFieldsData: systemFieldsData
+            )
+            record["talkId"] = entry.talkId as CKRecordValue
+            record["completedAt"] = entry.completedAt as CKRecordValue
+            return record
+
+        case .meditation:
+            guard let session = try? await store.meditationSession(id: key) else {
+                return nil
+            }
+            let record = CloudKitRecordCodec.hydrateRecord(
+                recordType: kind.rawValue,
+                recordID: recordID,
+                systemFieldsData: systemFieldsData
+            )
+            record["id"] = session.id as CKRecordValue
+            record["durationSeconds"] = Int64(session.durationSeconds) as CKRecordValue
+            record["bellIntervalSeconds"] = Int64(session.bellIntervalSeconds) as CKRecordValue
+            record["talkId"] = session.talkId.map { $0 as CKRecordValue }
+            record["completedAt"] = session.completedAt as CKRecordValue
+            return record
+
         case .queue:
             let queueUpdatedAt = (try? await store.queueUpdatedAt()) ?? 0
             let record = CloudKitRecordCodec.hydrateRecord(
@@ -142,6 +172,30 @@ enum CloudKitRecordMapper {
                 )
                 return true
 
+            case .completed:
+                guard let talkId = record["talkId"] as? Int64,
+                      let completedAt = record["completedAt"] as? Int64 else { return false }
+                try await store.markTalkCompleted(talkId: talkId, completedAt: completedAt, recordPendingSync: false)
+                return true
+
+            case .meditation:
+                guard let id = record["id"] as? String,
+                      let duration = record["durationSeconds"] as? Int64,
+                      let completedAt = record["completedAt"] as? Int64 else { return false }
+                let interval = (record["bellIntervalSeconds"] as? Int64).map(Int.init) ?? 0
+                let talkId = record["talkId"] as? Int64
+                try await store.saveMeditationSession(
+                    MeditationSession(
+                        id: id,
+                        durationSeconds: Int(duration),
+                        bellIntervalSeconds: interval,
+                        talkId: talkId,
+                        completedAt: completedAt
+                    ),
+                    recordPendingSync: false
+                )
+                return true
+
             case .queue:
                 let talkIds = (record["talkIds"] as? [Int64]) ?? []
                 let updatedAt = (record["updatedAt"] as? Int64) ?? 0
@@ -171,6 +225,11 @@ enum CloudKitRecordMapper {
                     try await store.deleteFavorite(talkId: talkId, recordPendingSync: false)
                     return true
                 }
+            case .history:
+                if let talkId = Int64(key) {
+                    try await store.deleteHistory(talkId: talkId, recordPendingSync: false)
+                    return true
+                }
             case .resume:
                 if let talkId = Int64(key) {
                     try await store.clearResume(talkId: talkId, recordPendingSync: false)
@@ -179,7 +238,15 @@ enum CloudKitRecordMapper {
             case .bookmark:
                 try await store.deleteBookmark(id: key, recordPendingSync: false)
                 return true
-            case .history, .queue, .settings:
+            case .completed:
+                if let talkId = Int64(key) {
+                    try await store.clearTalkCompleted(talkId: talkId, recordPendingSync: false)
+                    return true
+                }
+            case .meditation:
+                try await store.deleteMeditationSession(id: key, recordPendingSync: false)
+                return true
+            case .queue, .settings:
                 return false
             }
         } catch {

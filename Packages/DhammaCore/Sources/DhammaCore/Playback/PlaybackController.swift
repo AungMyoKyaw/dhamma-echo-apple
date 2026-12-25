@@ -23,8 +23,11 @@ public final class PlaybackController {
     public private(set) var isMuted = false
     public private(set) var repeatMode: RepeatMode = .off
     public private(set) var errorMessage: String?
-    public private(set) var sleepTimerOption: SleepTimerOption = .off
-    public private(set) var sleepTimerRemaining: TimeInterval?
+    public internal(set) var sleepTimerOption: SleepTimerOption = .off
+    public internal(set) var sleepTimerRemaining: TimeInterval?
+    public private(set) var sleepTimerFadeOutEnabled = true
+    public private(set) var voiceClarityEnabled = false
+    public internal(set) var undoSeekTarget: Double?
 
     /// Exposed for `AVKit.VideoPlayer` on macOS/iOS/iPadOS.
     public let avPlayer: AVPlayer = {
@@ -35,37 +38,48 @@ public final class PlaybackController {
 
     private var candidateURLs: [URL] = []
     private var currentCandidateIndex = 0
+    private var pendingStartPosition: Double?
+    private var pendingAutoPlay = false
     private var timeObserverToken: Any?
     private var itemStatusObservation: NSKeyValueObservation?
     private var timeControlObservation: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
     var interruptionObserver: NSObjectProtocol?
     var routeChangeObserver: NSObjectProtocol?
+    var remoteCommandTargets: [(MPRemoteCommand, Any)] = []
     var wasPlayingBeforeInterruption = false
-    private var sleepTimerTask: Task<Void, Never>?
+    var sleepTimerTask: Task<Void, Never>?
+    var seekHistory: [Double] = []
+    var undoSeekClearTask: Task<Void, Never>?
     private var lastPersistedTime: Double = -10
     private var lastPersistedTalkId: Int64?
+    var lastWidgetReloadDate: Date = .distantPast
     #if DEBUG
     private var isScenarioPreviewActive = false
     #endif
 
-    private var onPersistResume: (@MainActor (Int64, Double, Double) async -> Void)?
+    private var onPersistResume: (@MainActor (Int64, Double, Double, Bool) async -> Void)?
     var onAdvanceNext: (@MainActor () async -> Void)?
     var onAdvancePrevious: (@MainActor () async -> Void)?
+    var onTrackCompleted: (@MainActor (Int64) async -> Void)?
 
     public init() {
         configurePlayerObservers()
         configureAudioSessionObservers()
-        Self.registerRemoteCommands(for: self)
+        remoteCommandTargets = Self.registerRemoteCommands(for: self)
     }
 
     isolated deinit {
         sleepTimerTask?.cancel()
+        undoSeekClearTask?.cancel()
         if let token = timeObserverToken {
             avPlayer.removeTimeObserver(token)
         }
         itemStatusObservation?.invalidate()
         timeControlObservation?.invalidate()
+        for (command, target) in remoteCommandTargets {
+            command.removeTarget(target)
+        }
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
         }
@@ -78,13 +92,15 @@ public final class PlaybackController {
     }
 
     public func configureCallbacks(
-        onPersistResume: @escaping @MainActor (Int64, Double, Double) async -> Void,
+        onPersistResume: @escaping @MainActor (Int64, Double, Double, Bool) async -> Void,
         onAdvanceNext: @escaping @MainActor () async -> Void,
-        onAdvancePrevious: @escaping @MainActor () async -> Void
+        onAdvancePrevious: @escaping @MainActor () async -> Void,
+        onTrackCompleted: (@MainActor (Int64) async -> Void)? = nil
     ) {
         self.onPersistResume = onPersistResume
         self.onAdvanceNext = onAdvanceNext
         self.onAdvancePrevious = onAdvancePrevious
+        self.onTrackCompleted = onTrackCompleted
     }
 
     public func applySettings(_ settings: PlaybackSettings) {
@@ -92,7 +108,13 @@ public final class PlaybackController {
         volume = settings.volume
         isMuted = settings.muted
         repeatMode = settings.repeatMode
+        sleepTimerFadeOutEnabled = settings.sleepTimerFadeOutEnabled
+        let clarityChanged = voiceClarityEnabled != settings.voiceClarityEnabled
+        voiceClarityEnabled = settings.voiceClarityEnabled
         avPlayer.volume = settings.muted ? 0 : settings.volume
+        if clarityChanged {
+            applyVoiceClarityMix(to: avPlayer.currentItem)
+        }
         if isPlaying {
             avPlayer.rate = playbackRate
         }
@@ -107,6 +129,9 @@ public final class PlaybackController {
         #if DEBUG
         isScenarioPreviewActive = false
         #endif
+        seekHistory.removeAll()
+        undoSeekClearTask?.cancel()
+        undoSeekTarget = nil
         currentTalk = talk
         currentTime = max(0, startPosition)
         duration = 0
@@ -168,7 +193,7 @@ public final class PlaybackController {
         avPlayer.playImmediately(atRate: playbackRate)
         isPlaying = true
         updateNowPlayingInfo()
-        writeWidgetSnapshot()
+        writeWidgetSnapshot(forceReload: true)
     }
 
     public func pause() {
@@ -179,7 +204,7 @@ public final class PlaybackController {
         isPlaying = false
         persistCurrentResume(force: true)
         updateNowPlayingInfo()
-        writeWidgetSnapshot()
+        writeWidgetSnapshot(forceReload: true)
     }
 
     public func stop() {
@@ -187,6 +212,8 @@ public final class PlaybackController {
         isScenarioPreviewActive = false
         #endif
         persistCurrentResume(force: true)
+        pendingStartPosition = nil
+        pendingAutoPlay = false
         avPlayer.pause()
         avPlayer.replaceCurrentItem(with: nil)
         itemStatusObservation = nil
@@ -197,10 +224,18 @@ public final class PlaybackController {
         duration = 0
         errorMessage = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        deactivateAudioSessionIfNeeded()
     }
 
     public func seek(to seconds: Double) {
+        performSeek(to: seconds, recordUndo: true)
+    }
+
+    func performSeek(to seconds: Double, recordUndo: Bool) {
         let clamped = max(0, duration > 0 ? min(seconds, duration) : seconds)
+        if recordUndo {
+            recordUndoSeekPosition(currentTime, jumpingTo: clamped)
+        }
         let target = CMTime(seconds: clamped, preferredTimescale: 600)
         avPlayer.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
         currentTime = clamped
@@ -276,6 +311,11 @@ public final class PlaybackController {
 
     // MARK: - Sleep Timer
 
+    public func setVoiceClarityEnabled(_ enabled: Bool) {
+        voiceClarityEnabled = enabled
+        applyVoiceClarityMix(to: avPlayer.currentItem)
+    }
+
     public func setSleepTimer(_ option: SleepTimerOption) {
         sleepTimerTask?.cancel()
         sleepTimerTask = nil
@@ -284,26 +324,12 @@ public final class PlaybackController {
         switch option {
         case .off:
             sleepTimerRemaining = nil
+            avPlayer.volume = isMuted ? 0 : volume
         case .endOfTrack:
             sleepTimerRemaining = nil
+            avPlayer.volume = isMuted ? 0 : volume
         case let .minutes(mins):
-            let totalSeconds = TimeInterval(mins * 60)
-            sleepTimerRemaining = totalSeconds
-            sleepTimerTask = Task { [weak self] in
-                let endDate = Date().addingTimeInterval(totalSeconds)
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(1))
-                    guard let self else { return }
-                    let left = endDate.timeIntervalSinceNow
-                    if left <= 0 {
-                        self.sleepTimerRemaining = nil
-                        self.sleepTimerOption = .off
-                        self.pause()
-                        return
-                    }
-                    self.sleepTimerRemaining = left
-                }
-            }
+            startCountdownSleepTimer(totalSeconds: TimeInterval(mins * 60), labelOption: option)
         }
     }
 
@@ -320,23 +346,22 @@ public final class PlaybackController {
         let url = candidateURLs[currentCandidateIndex]
         let item = AVPlayerItem(url: url)
         isBuffering = true
+        pendingStartPosition = startPosition > 1.0 ? startPosition : nil
+        pendingAutoPlay = autoPlay
 
         itemStatusObservation = Self.makeItemStatusObservation(item: item, controller: self, autoPlay: autoPlay)
 
         avPlayer.replaceCurrentItem(with: item)
         avPlayer.volume = isMuted ? 0 : volume
+        applyVoiceClarityMix(to: item)
 
-        if startPosition > 1.0 {
-            let seekTime = CMTime(seconds: startPosition, preferredTimescale: 600)
-            avPlayer.seek(to: seekTime, toleranceBefore: .zero, toleranceAfter: .zero)
-        }
-
-        if autoPlay {
+        // Start playback immediately when no deferred seek is needed; otherwise seek once `.readyToPlay`.
+        if autoPlay && pendingStartPosition == nil {
             avPlayer.playImmediately(atRate: playbackRate)
             isPlaying = true
         }
         updateNowPlayingInfo()
-        writeWidgetSnapshot()
+        writeWidgetSnapshot(forceReload: true)
     }
 
     private func configurePlayerObservers() {
@@ -418,9 +443,35 @@ public final class PlaybackController {
             if itemDuration.isFinite && itemDuration > 0 {
                 self.duration = itemDuration
             }
+            if let deferredStart = self.pendingStartPosition, deferredStart > 1.0 {
+                let isLocal = self.candidateURLs.indices.contains(self.currentCandidateIndex)
+                    && self.candidateURLs[self.currentCandidateIndex].isFileURL
+                let tolerance = isLocal ? CMTime.zero : CMTime(seconds: 0.5, preferredTimescale: 600)
+                let shouldPlay = self.pendingAutoPlay
+                let clamped = itemDuration.isFinite && itemDuration > 0
+                    ? min(deferredStart, max(0, itemDuration - 2))
+                    : deferredStart
+                self.pendingStartPosition = nil
+                self.pendingAutoPlay = false
+                let target = CMTime(seconds: clamped, preferredTimescale: 600)
+                self.avPlayer.seek(to: target, toleranceBefore: tolerance, toleranceAfter: tolerance) { [weak self] _ in
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        self.currentTime = clamped
+                        self.isBuffering = false
+                        if shouldPlay {
+                            self.avPlayer.playImmediately(atRate: self.playbackRate)
+                            self.isPlaying = true
+                        }
+                        self.updateNowPlayingInfo()
+                        self.writeWidgetSnapshot(forceReload: false)
+                    }
+                }
+                return
+            }
             self.isBuffering = false
             self.updateNowPlayingInfo()
-            self.writeWidgetSnapshot()
+            self.writeWidgetSnapshot(forceReload: false)
         case .failed:
             if self.currentCandidateIndex + 1 < self.candidateURLs.count {
                 self.currentCandidateIndex += 1
@@ -458,7 +509,15 @@ public final class PlaybackController {
     }
 
     private func handleTrackDidFinish() async {
-        persistCurrentResume(force: true)
+        if let talk = currentTalk {
+            let talkId = talk.id
+            let dur = duration
+            currentTime = 0
+            lastPersistedTalkId = talkId
+            lastPersistedTime = 0
+            await onTrackCompleted?(talkId)
+            await onPersistResume?(talkId, 0, dur, true)
+        }
 
         if sleepTimerOption == .endOfTrack {
             sleepTimerOption = .off
@@ -495,7 +554,7 @@ public final class PlaybackController {
         let pos = currentTime
         let dur = duration
         Task { [weak self] in
-            await self?.onPersistResume?(talkId, pos, dur)
+            await self?.onPersistResume?(talkId, pos, dur, force)
         }
     }
 }

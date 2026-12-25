@@ -21,7 +21,7 @@ public enum CatalogueStoreError: Error, LocalizedError, Sendable {
 public final class CatalogueStore: Sendable {
     private let dbQueue: DatabaseQueue
     private let hasFTS5: Bool
-    private let cachedCollections = OSAllocatedUnfairLock<[CollectionSummary]?>(initialState: nil)
+    private let cachedCollections = OSAllocatedUnfairLock<[Bool: [CollectionSummary]]>(initialState: [:])
 
     public init(databaseURL: URL) throws {
         guard FileManager.default.fileExists(atPath: databaseURL.path) else {
@@ -65,8 +65,26 @@ public final class CatalogueStore: Sendable {
                 db,
                 sql: "SELECT COUNT(*) FROM media m WHERE m.type = 'ebook' AND LOWER(COALESCE(m.format, '')) = 'pdf' AND \(allowedSQL)"
             ) ?? 0
+            let playablePredicate = Self.playableMediaPredicate
             let teachers = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM teachers") ?? 0
+            let playableTeachers = try Int.fetchOne(
+                db,
+                sql: """
+                SELECT COUNT(DISTINCT m.teacher_id)
+                FROM media m
+                WHERE m.teacher_id IS NOT NULL AND \(playablePredicate)
+                """
+            ) ?? 0
             let collections = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM collections") ?? 0
+            let playableCollections = try Int.fetchOne(
+                db,
+                sql: """
+                SELECT COUNT(DISTINCT mc.collection_id)
+                FROM media_collections mc
+                INNER JOIN media m ON m.id = mc.media_id
+                WHERE \(playablePredicate)
+                """
+            ) ?? 0
             return CatalogueSummary(
                 totalItems: total,
                 audioCount: audio,
@@ -76,19 +94,24 @@ public final class CatalogueStore: Sendable {
                 playableVideoCount: playableVideo,
                 playableEbookCount: playableEbook,
                 teacherCount: teachers,
-                collectionCount: collections
+                playableTeacherCount: playableTeachers,
+                collectionCount: collections,
+                playableCollectionCount: playableCollections
             )
         }
     }
 
-    public func categories() async throws -> [CategoryItem] {
-        try await dbQueue.read { db in
+    public func categories(playableOnly: Bool = false) async throws -> [CategoryItem] {
+        let joinCondition = playableOnly
+            ? "m.category_id = c.id AND \(Self.playableMediaPredicate)"
+            : "m.category_id = c.id"
+        return try await dbQueue.read { db in
             let rows = try Row.fetchAll(
                 db,
                 sql: """
                 SELECT c.id, c.name, c.type, c.language, COUNT(m.id) AS media_count
                 FROM categories c
-                LEFT JOIN media m ON m.category_id = c.id
+                LEFT JOIN media m ON \(joinCondition)
                 GROUP BY c.id
                 HAVING media_count > 0
                 ORDER BY media_count DESC, c.id ASC
@@ -106,8 +129,11 @@ public final class CatalogueStore: Sendable {
         }
     }
 
-    public func teachers(filter: String? = nil) async throws -> [Teacher] {
+    public func teachers(filter: String? = nil, playableOnly: Bool = false) async throws -> [Teacher] {
         let query = filter.map(MyanmarText.normalize) ?? ""
+        let joinCondition = playableOnly
+            ? "m.teacher_id = t.id AND \(Self.playableMediaPredicate)"
+            : "m.teacher_id = t.id"
         return try await dbQueue.read { db in
             let rows: [Row]
             if query.isEmpty {
@@ -116,7 +142,7 @@ public final class CatalogueStore: Sendable {
                     sql: """
                     SELECT t.id, t.name, t.name_myanmar, COUNT(m.id) AS talk_count
                     FROM teachers t
-                    LEFT JOIN media m ON m.teacher_id = t.id
+                    LEFT JOIN media m ON \(joinCondition)
                     GROUP BY t.id
                     HAVING talk_count > 0
                     """
@@ -128,7 +154,7 @@ public final class CatalogueStore: Sendable {
                     sql: """
                     SELECT t.id, t.name, t.name_myanmar, COUNT(m.id) AS talk_count
                     FROM teachers t
-                    LEFT JOIN media m ON m.teacher_id = t.id
+                    LEFT JOIN media m ON \(joinCondition)
                     WHERE LOWER(t.name) LIKE LOWER(?) OR LOWER(COALESCE(t.name_myanmar, '')) LIKE LOWER(?)
                     GROUP BY t.id
                     HAVING talk_count > 0
@@ -149,18 +175,19 @@ public final class CatalogueStore: Sendable {
         }
     }
 
-    public func featuredTeachers() async throws -> [Teacher] {
-        let all = try await teachers(filter: nil)
+    public func featuredTeachers(playableOnly: Bool = false) async throws -> [Teacher] {
+        let all = try await teachers(filter: nil, playableOnly: playableOnly)
         return all.filter(\.isFeatured)
     }
 
-    public func teacherDetail(id teacherId: Int64) async throws -> TeacherDetail? {
-        try await dbQueue.read { db in
+    public func teacherDetail(id teacherId: Int64, playableOnly: Bool = false) async throws -> TeacherDetail? {
+        let countPredicate = playableOnly ? " AND \(Self.playableMediaPredicate)" : ""
+        return try await dbQueue.read { db in
             guard let row = try Row.fetchOne(
                 db,
                 sql: """
                 SELECT t.id, t.name, t.name_myanmar, t.title, t.description,
-                       (SELECT COUNT(*) FROM media m WHERE m.teacher_id = t.id) AS talk_count
+                       (SELECT COUNT(*) FROM media m WHERE m.teacher_id = t.id\(countPredicate)) AS talk_count
                 FROM teachers t
                 WHERE t.id = ?
                 """,
@@ -169,14 +196,18 @@ public final class CatalogueStore: Sendable {
                 return nil
             }
 
+            let collectionJoin = playableOnly
+                ? "LEFT JOIN media m ON m.id = mc.media_id AND \(Self.playableMediaPredicate)"
+                : "LEFT JOIN media m ON m.id = mc.media_id"
             let collectionRows = try Row.fetchAll(
                 db,
                 sql: """
                 SELECT c.id, c.name, c.teacher_id, COALESCE(t.name, '') AS teacher_name,
-                       COUNT(mc.media_id) AS talk_count
+                       COUNT(m.id) AS talk_count
                 FROM collections c
                 LEFT JOIN teachers t ON t.id = c.teacher_id
                 LEFT JOIN media_collections mc ON mc.collection_id = c.id
+                \(collectionJoin)
                 WHERE c.teacher_id = ?
                 GROUP BY c.id
                 HAVING talk_count > 0
@@ -192,9 +223,9 @@ public final class CatalogueStore: Sendable {
                 \(Self.mediaSelectColumns)
                 FROM media m
                 LEFT JOIN teachers t ON t.id = m.teacher_id
-                WHERE m.teacher_id = ?
+                WHERE m.teacher_id = ?\(countPredicate)
                 ORDER BY m.id ASC
-                LIMIT 200
+                LIMIT 100
                 """,
                 arguments: [teacherId]
             )
@@ -218,15 +249,23 @@ public final class CatalogueStore: Sendable {
     public func collections(
         filter: String? = nil,
         sort: CollectionSortOrder = .featured,
+        playableOnly: Bool = false,
         limit: Int = 100,
         offset: Int = 0
     ) async throws -> [CollectionSummary] {
-        try await collectionsPage(filter: filter, sort: sort, limit: limit, offset: offset).items
+        try await collectionsPage(
+            filter: filter,
+            sort: sort,
+            playableOnly: playableOnly,
+            limit: limit,
+            offset: offset
+        ).items
     }
 
     public func collectionsPage(
         filter: String? = nil,
         sort: CollectionSortOrder = .featured,
+        playableOnly: Bool = false,
         limit: Int = 100,
         offset: Int = 0
     ) async throws -> CollectionPage {
@@ -234,7 +273,7 @@ public final class CatalogueStore: Sendable {
         let clampedLimit = min(max(limit, 1), 500)
         let clampedOffset = max(offset, 0)
 
-        let allCollections = try await loadAllCollectionsCached()
+        let allCollections = try await loadAllCollectionsCached(playableOnly: playableOnly)
         var filtered: [CollectionSummary]
         if query.isEmpty {
             filtered = allCollections
@@ -257,19 +296,23 @@ public final class CatalogueStore: Sendable {
         return CollectionPage(items: Array(filtered[clampedOffset..<end]), total: total)
     }
 
-    private func loadAllCollectionsCached() async throws -> [CollectionSummary] {
-        if let existing = cachedCollections.withLock({ $0 }) {
+    private func loadAllCollectionsCached(playableOnly: Bool) async throws -> [CollectionSummary] {
+        if let existing = cachedCollections.withLock({ $0[playableOnly] }) {
             return existing
         }
+        let mediaJoin = playableOnly
+            ? "INNER JOIN media m ON m.id = mc.media_id AND \(Self.playableMediaPredicate)"
+            : "INNER JOIN media m ON m.id = mc.media_id"
         let loaded = try await dbQueue.read { db in
             let rows = try Row.fetchAll(
                 db,
                 sql: """
                 SELECT c.id, c.name, c.teacher_id, COALESCE(t.name, '') AS teacher_name,
-                       COUNT(mc.media_id) AS talk_count
+                       COUNT(m.id) AS talk_count
                 FROM collections c
                 LEFT JOIN teachers t ON t.id = c.teacher_id
                 LEFT JOIN media_collections mc ON mc.collection_id = c.id
+                \(mediaJoin)
                 GROUP BY c.id
                 HAVING talk_count > 0
                 """
@@ -279,13 +322,14 @@ public final class CatalogueStore: Sendable {
             return mapped
         }
         cachedCollections.withLock { state in
-            if state == nil { state = loaded }
+            if state[playableOnly] == nil { state[playableOnly] = loaded }
         }
         return loaded
     }
 
-    public func collectionDetail(id collectionId: Int64) async throws -> CollectionDetail? {
-        try await dbQueue.read { db in
+    public func collectionDetail(id collectionId: Int64, playableOnly: Bool = false) async throws -> CollectionDetail? {
+        let extraFilter = playableOnly ? " AND \(Self.playableMediaPredicate)" : ""
+        return try await dbQueue.read { db in
             guard let header = try Row.fetchOne(
                 db,
                 sql: """
@@ -307,7 +351,7 @@ public final class CatalogueStore: Sendable {
                 FROM media_collections mc
                 INNER JOIN media m ON m.id = mc.media_id
                 LEFT JOIN teachers t ON t.id = m.teacher_id
-                WHERE mc.collection_id = ?
+                WHERE mc.collection_id = ?\(extraFilter)
                 ORDER BY mc.track_number ASC, m.id ASC
                 """,
                 arguments: [collectionId]
@@ -474,19 +518,29 @@ public final class CatalogueStore: Sendable {
         }
     }
 
-    public func quickSearch(_ rawQuery: String, perGroup: Int = 6) async throws -> QuickSearchResults {
+    public func quickSearch(_ rawQuery: String, playableOnly: Bool = false, perGroup: Int = 6) async throws -> QuickSearchResults {
         let cleaned = MyanmarText.normalize(rawQuery)
         let limit = min(max(perGroup, 1), 20)
 
         if cleaned.isEmpty {
-            let featured = Array((try await featuredTeachers()).prefix(limit))
-            let topCollections = try await collections(filter: nil, limit: limit, offset: 0)
+            let featured = Array((try await featuredTeachers(playableOnly: playableOnly)).prefix(limit))
+            let topCollections = try await collections(
+                filter: nil,
+                playableOnly: playableOnly,
+                limit: limit,
+                offset: 0
+            )
             return QuickSearchResults(teachers: featured, collections: topCollections, talks: [])
         }
 
-        async let teacherMatches = teachers(filter: cleaned)
-        async let collectionMatches = collections(filter: cleaned, limit: limit, offset: 0)
-        async let talkMatches = searchMedia(SearchQuery(text: cleaned, limit: limit))
+        async let teacherMatches = teachers(filter: cleaned, playableOnly: playableOnly)
+        async let collectionMatches = collections(
+            filter: cleaned,
+            playableOnly: playableOnly,
+            limit: limit,
+            offset: 0
+        )
+        async let talkMatches = searchMedia(SearchQuery(text: cleaned, playableOnly: playableOnly, limit: limit))
 
         return QuickSearchResults(
             teachers: Array((try await teacherMatches).prefix(limit)),
