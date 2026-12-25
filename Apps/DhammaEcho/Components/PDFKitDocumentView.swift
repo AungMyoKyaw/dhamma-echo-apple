@@ -23,13 +23,13 @@ final class PDFPageObserverCoordinator: NSObject {
             object: pdfView,
             queue: .main
         ) { [weak self, weak pdfView] _ in
-            guard let pdfView,
-                  let doc = pdfView.document,
-                  let page = pdfView.currentPage else { return }
-            let idx = doc.index(for: page)
-            guard idx != NSNotFound else { return }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
+            Task { @MainActor [weak self, weak pdfView] in
+                guard let self,
+                      let pdfView,
+                      let doc = pdfView.document,
+                      let page = pdfView.currentPage else { return }
+                let idx = doc.index(for: page)
+                guard idx != NSNotFound else { return }
                 if self.currentPageIndex.wrappedValue != idx {
                     self.currentPageIndex.wrappedValue = idx
                     self.onPageChanged(idx)
