@@ -4,7 +4,7 @@ The PolyForm Noncommercial License 1.0.0 applies only to Dhamma Echo's source co
 
 It does not grant rights to:
 
-- `src-tauri/resources/dhamma.db`
+- `Resources/dhamma.db`
 - catalogue metadata contained in that database
 - teacher names, biographies, titles, or descriptions
 - remote audio files or other media referenced by the database

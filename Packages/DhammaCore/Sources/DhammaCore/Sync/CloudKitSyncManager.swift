@@ -15,13 +15,13 @@ public enum CloudSyncStatus: Equatable, Sendable {
 
     public var label: String {
         switch self {
-        case .disabled: "Off (Local Only)"
-        case .idle: "Ready"
-        case .syncing: "Syncing with iCloud…"
+        case .disabled: String(localized: "Off (Local Only)")
+        case .idle: String(localized: "Ready")
+        case .syncing: String(localized: "Syncing with iCloud…")
         case let .synced(date):
-            "Synced \(date.formatted(date: .omitted, time: .shortened))"
-        case .accountUnavailable: "iCloud Unavailable (Local Only)"
-        case let .error(message): "Sync paused: \(message)"
+            String(localized: "Synced \(date.formatted(date: .omitted, time: .shortened))")
+        case .accountUnavailable: String(localized: "iCloud Unavailable (Local Only)")
+        case let .error(message): String(localized: "Sync paused: \(message)")
         }
     }
 }

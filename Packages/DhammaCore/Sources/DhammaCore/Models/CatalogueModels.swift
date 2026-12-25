@@ -44,10 +44,10 @@ public enum MediaKind: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var label: String {
         switch self {
-        case .all: "All"
-        case .audio: "Audio"
-        case .video: "Video"
-        case .ebook: "eBooks"
+        case .all: String(localized: "All")
+        case .audio: String(localized: "Audio")
+        case .video: String(localized: "Video")
+        case .ebook: String(localized: "eBooks")
         }
     }
 }
@@ -204,10 +204,10 @@ public enum CollectionSortOrder: String, CaseIterable, Codable, Sendable, Identi
 
     public var label: String {
         switch self {
-        case .featured: "Featured First"
-        case .mostTalks: "Most Talks"
-        case .nameAscending: "Title (A–Z)"
-        case .teacherAscending: "Teacher (A–Z)"
+        case .featured: String(localized: "Featured First")
+        case .mostTalks: String(localized: "Most Talks")
+        case .nameAscending: String(localized: "Title (A–Z)")
+        case .teacherAscending: String(localized: "Teacher (A–Z)")
         }
     }
 }

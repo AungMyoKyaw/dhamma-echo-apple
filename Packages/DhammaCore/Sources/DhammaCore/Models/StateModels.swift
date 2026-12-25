@@ -46,9 +46,9 @@ public enum ThemePreference: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var label: String {
         switch self {
-        case .system: "System"
-        case .light: "Raw Cotton (Light)"
-        case .dark: "Monastic Lacquer (Dark)"
+        case .system: String(localized: "System")
+        case .light: String(localized: "Raw Cotton (Light)")
+        case .dark: String(localized: "Monastic Lacquer (Dark)")
         }
     }
 }
@@ -70,9 +70,9 @@ public enum RepeatMode: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var label: String {
         switch self {
-        case .off: "Repeat Off"
-        case .one: "Repeat Talk"
-        case .all: "Repeat Queue"
+        case .off: String(localized: "Repeat Off")
+        case .one: String(localized: "Repeat Talk")
+        case .all: String(localized: "Repeat Queue")
         }
     }
 
@@ -109,9 +109,9 @@ public enum SleepTimerOption: Equatable, Hashable, Sendable, Identifiable {
 
     public var label: String {
         switch self {
-        case .off: "Off"
-        case let .minutes(m): "\(m) min"
-        case .endOfTrack: "End of talk"
+        case .off: String(localized: "Off")
+        case let .minutes(m): String(localized: "\(m) min")
+        case .endOfTrack: String(localized: "End of talk")
         }
     }
 }

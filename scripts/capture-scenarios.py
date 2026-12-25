@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import concurrent.futures
 import datetime
 import json
@@ -10,7 +11,7 @@ import time
 from pathlib import Path
 from PIL import Image, ImageStat
 
-REPO_ROOT = Path("/Users/aungmyokyaw/my-home/projects/life/dhamma-echo-apple")
+REPO_ROOT = Path(__file__).resolve().parents[1]
 DD = Path("/tmp/DhammaEcho-DerivedData/Build/Products")
 MAC_APP_BIN = DD / "Debug" / "Dhamma Echo.app" / "Contents" / "MacOS" / "Dhamma Echo"
 IOS_APP = DD / "Debug-iphonesimulator" / "Dhamma Echo.app"
@@ -20,10 +21,33 @@ OUT_ROOT = REPO_ROOT / "submission-assets"
 SCENARIOS_DIR = OUT_ROOT / "scenarios"
 APPSTORE_DIR = OUT_ROOT / "appstore"
 
-IPHONE_UDID = "B76EE101-4101-449A-BFE9-F9F601965EE9"   # iPhone 17 Pro Max (1320x2868)
-IPAD_UDID = "092162F7-A36E-4506-B2B8-A17BAA5ABEC8"     # iPad Pro 13-inch M5 (2064x2752)
-WATCH46_UDID = "BDC2FC6D-2AA4-4212-817C-27FA1E2CE12C"  # Apple Watch Series 12 46mm (416x496)
-WATCHULTRA_UDID = "2F78373D-83E0-48C2-A23D-945DE4CCD6F5" # Apple Watch Ultra 4 49mm (422x514)
+
+def discover_simulator_udid(preferred_terms: list[str], fallback_prefix: str) -> str:
+    raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "-j"], text=True)
+    data = json.loads(raw)
+    devices = []
+    for runtime, items in data.get("devices", {}).items():
+        if not ("iOS" in runtime or "watchOS" in runtime):
+            continue
+        for item in items:
+            if item.get("isAvailable"):
+                devices.append((runtime, item.get("name", ""), item.get("udid", "")))
+    for term in preferred_terms:
+        matches = [d for d in devices if term.lower() in d[1].lower()]
+        if matches:
+            matches.sort(key=lambda d: (d[0], d[1]), reverse=True)
+            return matches[0][2]
+    fallback = [d for d in devices if d[1].lower().startswith(fallback_prefix.lower())]
+    if fallback:
+        fallback.sort(key=lambda d: (d[0], d[1]), reverse=True)
+        return fallback[0][2]
+    raise RuntimeError(f"No available Simulator found matching {preferred_terms}")
+
+
+IPHONE_UDID = ""
+IPAD_UDID = ""
+WATCH46_UDID = ""
+WATCHULTRA_UDID = ""
 
 MAIN_SCENARIOS = [
     ("01-home-listening-light", "Returning listener Home Listening Room (Raw Cotton Light)"),
@@ -227,6 +251,19 @@ def populate_appstore_sets():
     return appstore_entries
 
 def main():
+    global IPHONE_UDID, IPAD_UDID, WATCH46_UDID, WATCHULTRA_UDID
+    parser = argparse.ArgumentParser(description="Capture App Store scenario screenshots dynamically.")
+    parser.add_argument("--iphone-udid", default=None)
+    parser.add_argument("--ipad-udid", default=None)
+    parser.add_argument("--watch46-udid", default=None)
+    parser.add_argument("--watch-ultra-udid", default=None)
+    args = parser.parse_args()
+
+    IPHONE_UDID = args.iphone_udid or discover_simulator_udid(["iPhone 17 Pro Max", "Pro Max"], "iPhone")
+    IPAD_UDID = args.ipad_udid or discover_simulator_udid(["iPad Pro 13-inch", "iPad Pro"], "iPad")
+    WATCH46_UDID = args.watch46_udid or discover_simulator_udid(["46mm", "45mm"], "Apple Watch Series")
+    WATCHULTRA_UDID = args.watch_ultra_udid or discover_simulator_udid(["Ultra"], "Apple Watch")
+
     start = time.time()
     if OUT_ROOT.exists():
         shutil.rmtree(OUT_ROOT)
