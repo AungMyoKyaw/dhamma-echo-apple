@@ -56,7 +56,7 @@ public final class PlaybackController {
     public init() {
         configurePlayerObservers()
         configureAudioSessionObservers()
-        configureRemoteCommands()
+        Self.registerRemoteCommands(for: self)
     }
 
     isolated deinit {
@@ -321,35 +321,7 @@ public final class PlaybackController {
         let item = AVPlayerItem(url: url)
         isBuffering = true
 
-        itemStatusObservation = item.observe(\.status, options: [.new]) { [weak self] observedItem, _ in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                switch observedItem.status {
-                case .readyToPlay:
-                    let itemDuration = observedItem.duration.seconds
-                    if itemDuration.isFinite && itemDuration > 0 {
-                        self.duration = itemDuration
-                    }
-                    self.isBuffering = false
-                    self.updateNowPlayingInfo()
-                    self.writeWidgetSnapshot()
-                case .failed:
-                    if self.currentCandidateIndex + 1 < self.candidateURLs.count {
-                        self.currentCandidateIndex += 1
-                        self.loadCurrentCandidate(startPosition: self.currentTime, autoPlay: autoPlay)
-                    } else {
-                        self.isPlaying = false
-                        self.isBuffering = false
-                        self.errorMessage = observedItem.error?.localizedDescription
-                            ?? "Playback failed for this source file."
-                    }
-                case .unknown:
-                    break
-                @unknown default:
-                    break
-                }
-            }
-        }
+        itemStatusObservation = Self.makeItemStatusObservation(item: item, controller: self, autoPlay: autoPlay)
 
         avPlayer.replaceCurrentItem(with: item)
         avPlayer.volume = isMuted ? 0 : volume
@@ -384,28 +356,7 @@ public final class PlaybackController {
             }
         }
 
-        timeControlObservation = avPlayer.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                #if DEBUG
-                guard !self.isScenarioPreviewActive else { return }
-                #endif
-                switch player.timeControlStatus {
-                case .waitingToPlayAtSpecifiedRate:
-                    self.isBuffering = true
-                case .playing:
-                    self.isBuffering = false
-                    self.isPlaying = true
-                    self.updateNowPlayingInfo()
-                case .paused:
-                    self.isBuffering = false
-                    self.isPlaying = false
-                    self.updateNowPlayingInfo()
-                @unknown default:
-                    break
-                }
-            }
-        }
+        timeControlObservation = Self.makeTimeControlObservation(player: avPlayer, controller: self)
 
         endObserver = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.didPlayToEndTimeNotification,
@@ -421,6 +372,88 @@ public final class PlaybackController {
                 }
                 await self.handleTrackDidFinish()
             }
+        }
+    }
+
+    nonisolated private static func makeItemStatusObservation(
+        item: AVPlayerItem,
+        controller: PlaybackController,
+        autoPlay: Bool
+    ) -> NSKeyValueObservation {
+        item.observe(\.status, options: [.new]) { [weak controller] observedItem, _ in
+            let status = observedItem.status
+            let itemDuration = observedItem.duration.seconds
+            let errorMessage = observedItem.error?.localizedDescription
+            Task { @MainActor [weak controller] in
+                controller?.handleItemStatusChange(
+                    status: status,
+                    itemDuration: itemDuration,
+                    errorMessage: errorMessage,
+                    autoPlay: autoPlay
+                )
+            }
+        }
+    }
+
+    nonisolated private static func makeTimeControlObservation(
+        player: AVPlayer,
+        controller: PlaybackController
+    ) -> NSKeyValueObservation {
+        player.observe(\.timeControlStatus, options: [.new]) { [weak controller] observedPlayer, _ in
+            let status = observedPlayer.timeControlStatus
+            Task { @MainActor [weak controller] in
+                controller?.handleTimeControlStatusChange(status)
+            }
+        }
+    }
+
+    private func handleItemStatusChange(
+        status: AVPlayerItem.Status,
+        itemDuration: Double,
+        errorMessage: String?,
+        autoPlay: Bool
+    ) {
+        switch status {
+        case .readyToPlay:
+            if itemDuration.isFinite && itemDuration > 0 {
+                self.duration = itemDuration
+            }
+            self.isBuffering = false
+            self.updateNowPlayingInfo()
+            self.writeWidgetSnapshot()
+        case .failed:
+            if self.currentCandidateIndex + 1 < self.candidateURLs.count {
+                self.currentCandidateIndex += 1
+                self.loadCurrentCandidate(startPosition: self.currentTime, autoPlay: autoPlay)
+            } else {
+                self.isPlaying = false
+                self.isBuffering = false
+                self.errorMessage = errorMessage ?? "Playback failed for this source file."
+            }
+        case .unknown:
+            break
+        @unknown default:
+            break
+        }
+    }
+
+    private func handleTimeControlStatusChange(_ status: AVPlayer.TimeControlStatus) {
+        #if DEBUG
+        guard !self.isScenarioPreviewActive else { return }
+        #endif
+        switch status {
+        case .waitingToPlayAtSpecifiedRate:
+            self.isBuffering = true
+        case .playing:
+            self.isBuffering = false
+            self.isPlaying = true
+            self.updateNowPlayingInfo()
+        case .paused:
+            self.isBuffering = false
+            self.isPlaying = false
+            self.updateNowPlayingInfo()
+        @unknown default:
+            break
         }
     }
 

@@ -69,68 +69,70 @@ extension PlaybackController {
         #endif
     }
 
-    func configureRemoteCommands() {
+    nonisolated static func registerRemoteCommands(for controller: PlaybackController) {
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.isEnabled = true
-        center.playCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.resume() }
+        center.playCommand.addTarget { [weak controller] _ in
+            Task { @MainActor [weak controller] in controller?.resume() }
             return .success
         }
 
         center.pauseCommand.isEnabled = true
-        center.pauseCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.pause() }
+        center.pauseCommand.addTarget { [weak controller] _ in
+            Task { @MainActor [weak controller] in controller?.pause() }
             return .success
         }
 
         center.togglePlayPauseCommand.isEnabled = true
-        center.togglePlayPauseCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.togglePlayPause() }
+        center.togglePlayPauseCommand.addTarget { [weak controller] _ in
+            Task { @MainActor [weak controller] in controller?.togglePlayPause() }
             return .success
         }
 
         center.skipForwardCommand.isEnabled = true
         center.skipForwardCommand.preferredIntervals = [15]
-        center.skipForwardCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.skip(by: 15) }
+        center.skipForwardCommand.addTarget { [weak controller] _ in
+            Task { @MainActor [weak controller] in controller?.skip(by: 15) }
             return .success
         }
 
         center.skipBackwardCommand.isEnabled = true
         center.skipBackwardCommand.preferredIntervals = [15]
-        center.skipBackwardCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.skip(by: -15) }
+        center.skipBackwardCommand.addTarget { [weak controller] _ in
+            Task { @MainActor [weak controller] in controller?.skip(by: -15) }
             return .success
         }
 
         center.nextTrackCommand.isEnabled = true
-        center.nextTrackCommand.addTarget { [weak self] _ in
-            Task { @MainActor in await self?.onAdvanceNext?() }
+        center.nextTrackCommand.addTarget { [weak controller] _ in
+            Task { @MainActor [weak controller] in await controller?.onAdvanceNext?() }
             return .success
         }
 
         center.previousTrackCommand.isEnabled = true
-        center.previousTrackCommand.addTarget { [weak self] _ in
-            Task { @MainActor in await self?.onAdvancePrevious?() }
+        center.previousTrackCommand.addTarget { [weak controller] _ in
+            Task { @MainActor [weak controller] in await controller?.onAdvancePrevious?() }
             return .success
         }
 
         center.changePlaybackPositionCommand.isEnabled = true
-        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+        center.changePlaybackPositionCommand.addTarget { [weak controller] event in
             guard let positionEvent = event as? MPChangePlaybackPositionCommandEvent else {
                 return .commandFailed
             }
-            Task { @MainActor in self?.seek(to: positionEvent.positionTime) }
+            let positionTime = positionEvent.positionTime
+            Task { @MainActor [weak controller] in controller?.seek(to: positionTime) }
             return .success
         }
 
         center.changePlaybackRateCommand.isEnabled = true
         center.changePlaybackRateCommand.supportedPlaybackRates = PlaybackSettings.validRates.map { NSNumber(value: $0) }
-        center.changePlaybackRateCommand.addTarget { [weak self] event in
+        center.changePlaybackRateCommand.addTarget { [weak controller] event in
             guard let rateEvent = event as? MPChangePlaybackRateCommandEvent else {
                 return .commandFailed
             }
-            Task { @MainActor in self?.setPlaybackRate(rateEvent.playbackRate) }
+            let rate = rateEvent.playbackRate
+            Task { @MainActor [weak controller] in controller?.setPlaybackRate(rate) }
             return .success
         }
     }

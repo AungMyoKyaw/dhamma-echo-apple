@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import MediaPlayer
+import os
 #if os(macOS)
 import AppKit
 #elseif canImport(UIKit)
@@ -9,57 +10,66 @@ import UIKit
 #endif
 
 /// Builds and caches `MPMediaItemArtwork` for Lock Screen, Control Center, and macOS Now Playing cards.
-@MainActor
+/// Uses `nonisolated` artwork request closures backed by `Sendable` `CGImage` instances so MediaRemote
+/// can invoke them safely from any background queue without triggering `_dispatch_assert_queue_fail`.
 enum NowPlayingArtworkProvider {
-    private static var cache: [Int64: MPMediaItemArtwork] = [:]
-    private static var fallbackArtwork: MPMediaItemArtwork?
+    private static let cacheLock = OSAllocatedUnfairLock<[Int64: CGImage]>(initialState: [:])
+    private static let fallbackLock = OSAllocatedUnfairLock<CGImage?>(initialState: nil)
 
     static func artwork(for teacherId: Int64?) -> MPMediaItemArtwork? {
-        if let teacherId, let cached = cache[teacherId] {
-            return cached
+        #if os(macOS) || os(iOS)
+        if let teacherId, let cgImage = portraitCGImage(for: teacherId) {
+            return makeArtwork(from: cgImage)
         }
-        if let teacherId, let portrait = loadPortraitArtwork(teacherId: teacherId) {
-            cache[teacherId] = portrait
-            return portrait
-        }
-        if let fallbackArtwork {
-            return fallbackArtwork
-        }
-        let emblem = makeFallbackEmblemArtwork()
-        fallbackArtwork = emblem
-        return emblem
+        guard let fallback = fallbackCGImage() else { return nil }
+        return makeArtwork(from: fallback)
+        #else
+        return nil
+        #endif
     }
 
-    private static func loadPortraitArtwork(teacherId: Int64) -> MPMediaItemArtwork? {
+    #if os(macOS) || os(iOS)
+    private static func makeArtwork(from cgImage: CGImage) -> MPMediaItemArtwork {
+        let bounds = CGSize(width: cgImage.width, height: cgImage.height)
+        #if os(macOS)
+        return MPMediaItemArtwork(boundsSize: bounds) { _ in
+            NSImage(cgImage: cgImage, size: bounds)
+        }
+        #else
+        return MPMediaItemArtwork(boundsSize: bounds) { _ in
+            UIImage(cgImage: cgImage)
+        }
+        #endif
+    }
+    #endif
+
+    private static func portraitCGImage(for teacherId: Int64) -> CGImage? {
+        if let cached = cacheLock.withLock({ $0[teacherId] }) {
+            return cached
+        }
         let name = "\(teacherId)"
         let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "Teachers")
             ?? Bundle.main.url(forResource: name, withExtension: "jpg", subdirectory: "Teachers")
             ?? Bundle.main.url(forResource: name, withExtension: "png")
             ?? Bundle.main.url(forResource: name, withExtension: "jpg")
-        guard let url else { return nil }
-        #if os(macOS)
-        guard let image = NSImage(contentsOf: url) else { return nil }
-        return MPMediaItemArtwork(boundsSize: image.size) { _ in image }
-        #elseif os(iOS)
-        guard let image = UIImage(contentsOfFile: url.path) else { return nil }
-        return MPMediaItemArtwork(boundsSize: image.size) { _ in image }
-        #else
-        return nil
-        #endif
+        guard let url,
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            return nil
+        }
+        cacheLock.withLock { $0[teacherId] = cgImage }
+        return cgImage
     }
 
-    private static func makeFallbackEmblemArtwork() -> MPMediaItemArtwork? {
-        let size = CGSize(width: 512, height: 512)
-        guard let cgImage = renderEmblemCGImage(size: 512) else { return nil }
-        #if os(macOS)
-        let image = NSImage(cgImage: cgImage, size: size)
-        return MPMediaItemArtwork(boundsSize: size) { _ in image }
-        #elseif os(iOS)
-        let image = UIImage(cgImage: cgImage)
-        return MPMediaItemArtwork(boundsSize: size) { _ in image }
-        #else
-        return nil
-        #endif
+    private static func fallbackCGImage() -> CGImage? {
+        if let cached = fallbackLock.withLock({ $0 }) {
+            return cached
+        }
+        guard let rendered = renderEmblemCGImage(size: 512) else { return nil }
+        fallbackLock.withLock { state in
+            if state == nil { state = rendered }
+        }
+        return rendered
     }
 
     private static func renderEmblemCGImage(size: Int) -> CGImage? {

@@ -63,18 +63,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         snapshot: UserStateSnapshot
     ) -> CPListTemplate {
         let items = talks.map { talk -> CPListItem in
-            let item = CPListItem(text: talk.displayTitle, detailText: talk.teacherName)
-            item.handler = { [weak self] _, completion in
-                Task { @MainActor in
-                    let localURL = snapshot.downloads[talk.id].map {
-                        AppStoragePaths.downloadsDirectory().appendingPathComponent($0.fileName)
-                    }
-                    let resumePos = snapshot.resumes[talk.id]?.position ?? 0
-                    self?.playback.play(talk: talk, localFileURL: localURL, resumeAt: resumePos)
-                    completion()
-                }
-            }
-            return item
+            Self.makeTalkItem(talk: talk, delegate: self, snapshot: snapshot)
         }
         let template = CPListTemplate(title: title, sections: [CPListSection(items: items)])
         template.tabImage = UIImage(systemName: imageName)
@@ -83,28 +72,55 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     private func makeTeachersListTemplate(teachers: [Teacher], snapshot: UserStateSnapshot) -> CPListTemplate {
         let items = teachers.map { teacher -> CPListItem in
-            let item = CPListItem(text: teacher.name, detailText: "\(teacher.talkCount) talks")
-            item.handler = { [weak self] _, completion in
-                Task { @MainActor in
-                    if let detail = try? await self?.catalogue?.teacherDetail(id: teacher.id) {
-                        let audioTalks = detail.topTalks.filter(\.isAudioPlayableNatively)
-                        if let list = self?.makeTalksListTemplate(
-                            title: teacher.name,
-                            imageName: "person.2",
-                            talks: audioTalks,
-                            snapshot: snapshot
-                        ) {
-                            _ = try? await self?.interfaceController?.pushTemplate(list, animated: true)
-                        }
-                    }
-                    completion()
-                }
-            }
-            return item
+            Self.makeTeacherItem(teacher: teacher, delegate: self, snapshot: snapshot)
         }
         let template = CPListTemplate(title: "Teachers", sections: [CPListSection(items: items)])
         template.tabImage = UIImage(systemName: "person.2")
         return template
+    }
+
+    nonisolated private static func makeTalkItem(
+        talk: Talk,
+        delegate: CarPlaySceneDelegate,
+        snapshot: UserStateSnapshot
+    ) -> CPListItem {
+        let item = CPListItem(text: talk.displayTitle, detailText: talk.teacherName)
+        item.handler = { [weak delegate] _, completion in
+            Task { @MainActor [weak delegate] in
+                let localURL = snapshot.downloads[talk.id].map {
+                    AppStoragePaths.downloadsDirectory().appendingPathComponent($0.fileName)
+                }
+                let resumePos = snapshot.resumes[talk.id]?.position ?? 0
+                delegate?.playback.play(talk: talk, localFileURL: localURL, resumeAt: resumePos)
+            }
+            completion()
+        }
+        return item
+    }
+
+    nonisolated private static func makeTeacherItem(
+        teacher: Teacher,
+        delegate: CarPlaySceneDelegate,
+        snapshot: UserStateSnapshot
+    ) -> CPListItem {
+        let item = CPListItem(text: teacher.name, detailText: "\(teacher.talkCount) talks")
+        item.handler = { [weak delegate] _, completion in
+            Task { @MainActor [weak delegate] in
+                if let detail = try? await delegate?.catalogue?.teacherDetail(id: teacher.id) {
+                    let audioTalks = detail.topTalks.filter(\.isAudioPlayableNatively)
+                    if let list = delegate?.makeTalksListTemplate(
+                        title: teacher.name,
+                        imageName: "person.2",
+                        talks: audioTalks,
+                        snapshot: snapshot
+                    ) {
+                        _ = try? await delegate?.interfaceController?.pushTemplate(list, animated: true)
+                    }
+                }
+            }
+            completion()
+        }
+        return item
     }
 }
 #endif

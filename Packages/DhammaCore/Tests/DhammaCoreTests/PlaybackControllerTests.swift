@@ -52,10 +52,15 @@ struct PlaybackControllerTests {
         #expect(controller.sleepTimerOption == .off)
     }
 
-    @Test("NowPlayingArtworkProvider produces fallback artwork emblem when teacher portrait is absent")
-    @MainActor
+    @Test("NowPlayingArtworkProvider produces fallback artwork emblem safe on background queues")
     func fallbackArtwork() {
         let artwork = NowPlayingArtworkProvider.artwork(for: -999_999)
         #expect(artwork != nil)
+        #if os(macOS) || os(iOS)
+        let generated = DispatchQueue.global(qos: .userInitiated).sync {
+            artwork?.image(at: CGSize(width: 256, height: 256))
+        }
+        #expect(generated != nil)
+        #endif
     }
 }
